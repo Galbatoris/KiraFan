@@ -352,9 +352,8 @@ export const ArgbStudio: React.FC<ArgbStudioProps> = ({
             <div className="mb-3 flex items-start gap-2 rounded-2xl bg-[var(--accent-peach)]/12 px-3 py-2 text-[11px] text-[var(--accent-peach)] border border-[var(--accent-peach)]/30">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>
-                <strong>Importante:</strong> nunca abra o <strong>ASRock Polychrome Sync</strong> e o{' '}
-                <strong>OpenRGB</strong> ao mesmo tempo (eles conflitam na RAM). Agora o KiraFan envia cores{' '}
-                <strong>estáticas sob demanda</strong> (sem loop de 12 FPS), eliminando pisca-pisca!
+                <strong>Importante:</strong> feche softwares concorrentes de RGB da placa-mãe (Polychrome,
+                Armoury Crate, Mystic Light, GCC) antes de usar o OpenRGB para evitar conflito na memória RAM.
               </span>
             </div>
 
@@ -503,8 +502,8 @@ export const ArgbStudio: React.FC<ArgbStudioProps> = ({
                 </div>
                 <p className="mb-2.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
                   O motor <strong>OpenRGB</strong> já vem integrado na instalação do KiraFan! Clique abaixo
-                  para iniciar em segundo plano e controlar seus canais reais (<strong>Addressable RGB 1 e 2</strong>,{' '}
-                  <strong>IO Cover</strong>, <strong>PCB</strong>, <strong>RAM</strong> e periféricos).
+                  para detectar e controlar automaticamente os canais ARGB da sua placa-mãe, fans, memórias
+                  RAM e periféricos compatíveis.
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <button

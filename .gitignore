@@ -3,5 +3,7 @@ dist/
 release/
 bundled-openrgb/
 native-bridge/tmp/
+native-bridge/bin/*.sys
 *.log
 .DS_Store
+

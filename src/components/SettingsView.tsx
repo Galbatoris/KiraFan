@@ -178,7 +178,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </p>
               </div>
               <span className="rounded-full bg-[var(--accent-cyan)]/15 px-3 py-1 text-[11px] font-bold text-[var(--accent-cyan)] border border-[var(--accent-cyan)]/35">
-                🔮 Modo Holograma Central v2.0 Disponível!
+                🔮 Layout Cenário Vivo + Modo Holograma inclusos!
               </span>
             </div>
 

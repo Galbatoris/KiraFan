@@ -78,8 +78,8 @@
         border: 1px solid rgba(140, 232, 255, 0.35);
       }
       .hero {
-        padding: 72px 0 56px;
-        display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 38px; align-items: center;
+        padding: 70px 0 54px;
+        display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 38px; align-items: center;
       }
       @media (max-width: 860px) { .hero { grid-template-columns: 1fr; text-align: center; } }
       .pill {
@@ -87,26 +87,25 @@
         background: rgba(255, 140, 198, 0.15); border: 1px solid rgba(255, 140, 198, 0.38);
         color: var(--pink); font-size: 0.8rem; font-weight: 800; margin-bottom: 16px;
       }
-      .hero h1 { font-size: clamp(2.2rem, 4.5vw, 3.4rem); line-height: 1.12; margin-bottom: 16px; }
+      .hero h1 { font-size: clamp(2.1rem, 4.4vw, 3.3rem); line-height: 1.12; margin-bottom: 16px; }
       .grad-text {
         background: linear-gradient(135deg, var(--pink), var(--lavender), var(--cyan));
         -webkit-background-clip: text; -webkit-text-fill-color: transparent;
       }
-      .hero p { color: var(--muted); font-size: 1.05rem; margin-bottom: 26px; }
+      .hero p { color: var(--muted); font-size: 1.03rem; margin-bottom: 26px; }
       .cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
       @media (max-width: 860px) { .cta-row { justify-content: center; } }
       .hero-card {
         background: var(--card); border: 1px solid var(--border);
-        border-radius: 28px; padding: 18px;
+        border-radius: 28px; padding: 14px;
         box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
       }
-      .hero-card img {
-        width: 100%; border-radius: 20px; display: block;
-      }
-      section { padding: 56px 0; }
-      .sec-title { font-size: 1.9rem; margin-bottom: 10px; text-align: center; }
-      .sec-sub { color: var(--muted); text-align: center; max-width: 640px; margin: 0 auto 34px; }
+      .hero-card img { width: 100%; border-radius: 20px; display: block; }
+      section { padding: 52px 0; }
+      .sec-title { font-size: 1.85rem; margin-bottom: 10px; text-align: center; }
+      .sec-sub { color: var(--muted); text-align: center; max-width: 650px; margin: 0 auto 32px; }
       .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+      .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
       .card {
         background: var(--card); border: 1px solid var(--border);
         border-radius: 24px; padding: 24px;
@@ -126,14 +125,12 @@
       }
       .avatar-card h4 { font-family: 'Fredoka', sans-serif; font-size: 1.05rem; }
       .avatar-card span { font-size: 0.8rem; color: var(--pink); font-weight: 800; }
-      .concept-box {
-        background: var(--card); border: 1px solid rgba(140, 232, 255, 0.35);
-        border-radius: 28px; padding: 24px; text-align: center;
+      .scene-card {
+        background: var(--card); border: 1px solid var(--border);
+        border-radius: 22px; padding: 12px; text-align: center;
       }
-      .concept-box img {
-        width: 100%; max-width: 880px; border-radius: 20px; margin-top: 16px;
-        box-shadow: 0 20px 55px rgba(0, 0, 0, 0.5);
-      }
+      .scene-card img { width: 100%; border-radius: 14px; display: block; margin-bottom: 8px; }
+      .scene-card span { font-size: 0.85rem; font-weight: 800; color: var(--cyan); }
       footer {
         border-top: 1px solid var(--border); padding: 34px 0; text-align: center;
         color: var(--muted); font-size: 0.88rem; margin-top: 40px;
@@ -145,14 +142,14 @@
     <nav>
       <div class="wrap nav-inner">
         <a class="brand" href="#">
-          🌀 KiraFan <span class="brand-badge">v2.0.0</span>
+          🌀 KiraFan <span class="brand-badge">v0.0.2 Alpha</span>
         </a>
         <div class="nav-links">
           <a href="#recursos">Recursos</a>
           <a href="#avatares">Avatares</a>
-          <a href="#holograma">Modo Holograma</a>
+          <a href="#cenarios">Cenários</a>
           <a href="https://github.com/Galbatoris/KiraFan/releases/latest" class="btn btn-primary" style="padding: 8px 16px; font-size: 0.85rem;">
-            ⬇ Download Windows
+            ⬇ Download v0.0.2
           </a>
         </div>
       </div>
@@ -161,61 +158,62 @@
     <main class="wrap">
       <section class="hero">
         <div>
-          <span class="pill">✨ Windows 10 / 11 x64 · OpenRGB &amp; PWM Integrados</span>
+          <span class="pill">✨ v0.0.2 Alpha · Windows 10 / 11 x64 · OpenRGB &amp; PWM Integrados</span>
           <h1>Controle suas fans e ARGB com a <span class="grad-text">sua cara anime</span>.</h1>
           <p>
-            Inspirado no FanControl, o <strong>KiraFan</strong> traz controle real de curvas PWM,
-            <strong>12 modelos animados de ventoinhas</strong> (Aigo DarkFlash INF 32T, Lian Li SL-INF, TL LCD e mais),
-            <strong>motor ARGB integrado</strong> na instalação e <strong>5 personagens de corpo inteiro</strong> que reagem à temperatura do seu PC!
+            O <strong>KiraFan</strong> detecta automaticamente as peças, sensores e fans reais do seu PC,
+            com curvas PWM inteligentes, <strong>12 modelos animados de ventoinhas</strong>,
+            <strong>motor ARGB integrado</strong> na instalação, <strong>Cenário Vivo</strong>,
+            <strong>Modo Holograma 3D</strong> e <strong>5 personagens de corpo inteiro</strong>!
           </p>
           <div class="cta-row">
             <a class="btn btn-primary" href="https://github.com/Galbatoris/KiraFan/releases/latest">
-              ⬇ Baixar KiraFan Setup (.exe)
+              ⬇ Baixar KiraFan Setup v0.0.2 (.exe)
             </a>
             <a class="btn btn-secondary" href="https://github.com/Galbatoris/KiraFan">
-              ⭐ Ver Código no GitHub
+              ⭐ Ver no GitHub (Galbatoris)
             </a>
           </div>
         </div>
         <div class="hero-card">
-          <img src="assets/hologram_concept.jpg" alt="KiraFan Preview" />
+          <img src="assets/hologram_concept.jpg" alt="KiraFan Hologram Mode" />
         </div>
       </section>
 
       <section id="recursos">
         <h2 class="sec-title">Tudo em um só instalador ✨</h2>
-        <p class="sec-sub">Sem configurações complicadas: baixe, instale e já controle suas fans e LEDs.</p>
+        <p class="sec-sub">Sem dependências extras: detecta automaticamente sua CPU, GPU, placa-mãe e fans reais.</p>
         <div class="grid-3">
           <div class="card">
             <h3>🌀 12 Modelos de Fans Animados</h3>
-            <p>Escolha entre Aigo DarkFlash INF 32T, AR12 Pro, Lian Li SL-INF, TL LCD (com RPM ao vivo no centro!), Corsair QX/QL, NZXT, DeepCool, Rise Mode, Noctua e Sakura.</p>
+            <p>Aigo DarkFlash INF 32T, AR12 Pro, Lian Li SL-INF, TL LCD (com RPM ao vivo no centro!), Corsair QX/QL, NZXT, Thermalright, DeepCool, Cooler Master, Rise Mode, Sakura e Noctua.</p>
           </div>
           <div class="card">
             <h3>📈 Curvas PWM Reais + BIOS Safe</h3>
-            <p>Curvas interativas (Gráfico, Linear, Fixa, Mix CPU+GPU e Sync) usando LibreHardwareMonitor. Ao fechar o app, tudo volta com segurança para a BIOS.</p>
+            <p>Curvas interativas (Gráfico, Linear, Fixa, Mix CPU+GPU e Sync) usando LibreHardwareMonitor. Ao fechar o app, tudo retorna com segurança para a BIOS.</p>
           </div>
           <div class="card">
             <h3>🌈 ARGB Nativo Integrado</h3>
-            <p>OpenRGB já embutido na instalação! Controle placa-mãe, conectores Addressable RGB 1 &amp; 2, RAM e periféricos em Cor Sólida, Dual Split, Respiração, Rainbow, Aurora e Reativo à Temp.</p>
+            <p>OpenRGB já embutido na instalação! Controle placa-mãe, conectores Addressable RGB, RAM e periféricos em Cor Sólida, Dual Split, Respiração, Rainbow, Aurora e Reativo à Temperatura.</p>
+          </div>
+          <div class="card">
+            <h3>🔮 Cenário Vivo + Modo Holograma</h3>
+            <p>Alterne em 1 clique entre o quarto gamer anime reativo à temperatura e o Modo Holograma 3D central com anéis orbitais e medidores radiais.</p>
           </div>
           <div class="card">
             <h3>🎮 Game Sync Reativo</h3>
             <p>LEDs que reagem ao HP/dano/morte no League of Legends (API oficial), Resident Evil (Monitor de HUD) e Valorant (100% passivo / Vanguard-safe).</p>
           </div>
           <div class="card">
-            <h3>🧼 Painel Limpo &amp; Organizado</h3>
-            <p>Apenas suas fans reais e temperaturas principais na tela inicial — avatares, modelos, Game Sync e atualizações ficam organizados na aba Configurações.</p>
-          </div>
-          <div class="card">
-            <h3>🔄 Verificador de Atualizações</h3>
-            <p>Menu Sobre integrado com link direto ao GitHub Releases para baixar novos personagens, novos modelos de fans e melhorias com 1 clique.</p>
+            <h3>🖼️ Suporte a GIFs Próprios</h3>
+            <p>Suba seus próprios PNGs ou GIFs nas Configurações — com removedor de fundo preto automático ou moldura glass.</p>
           </div>
         </div>
       </section>
 
       <section id="avatares">
         <h2 class="sec-title">5 Personagens Exclusivos (20 Artes de Corpo Inteiro)</h2>
-        <p class="sec-sub">Cada avatar muda de expressão, pose e fala conforme o PC fica Frio, Suave, em Jogo ou Pegando Fogo!</p>
+        <p class="sec-sub">Cada avatar muda de pose, expressão e falas conforme o PC fica Frio, Suave, em Jogo ou em Overdrive!</p>
         <div class="avatar-grid">
           <div class="avatar-card">
             <img src="assets/kira.jpg" alt="Kira-chan" />
@@ -245,23 +243,35 @@
         </div>
       </section>
 
-      <section id="holograma">
-        <div class="concept-box">
-          <span class="pill">🔮 Já Disponível na v2.0</span>
-          <h2 class="sec-title" style="margin-bottom: 6px;">Modo Holograma Central</h2>
-          <p class="sec-sub" style="margin-bottom: 10px;">
-            Alterne em 1 clique entre o layout <strong>Clássico</strong> e o <strong>🔮 Modo Holograma</strong>: seu avatar favorito projetado no centro com feixe luminoso, anéis orbitais, scanlines opcionais e suas fans ao redor!
-          </p>
-          <img src="assets/hologram_concept.jpg" alt="KiraFan Hologram Mode v2.0 Concept" />
+      <section id="cenarios">
+        <h2 class="sec-title">Cenários que Reagem à Temperatura 🌡️</h2>
+        <p class="sec-sub">O ambiente do app transforma-se automaticamente em tempo real acompanhando o calor do seu hardware.</p>
+        <div class="grid-2">
+          <div class="scene-card">
+            <img src="assets/bg_cold.jpg" alt="Cenário Frio" />
+            <span>❄️ Frio (&lt;45°C) — Neve &amp; Silêncio</span>
+          </div>
+          <div class="scene-card">
+            <img src="assets/bg_normal.jpg" alt="Cenário Suave" />
+            <span>🌸 Suave (45–64°C) — Sakura Twilight</span>
+          </div>
+          <div class="scene-card">
+            <img src="assets/bg_gaming.jpg" alt="Cenário Gamer" />
+            <span>🎮 Gamer (64–78°C) — Neon Cyber City</span>
+          </div>
+          <div class="scene-card">
+            <img src="assets/bg_hot.jpg" alt="Cenário Overdrive" />
+            <span>🔥 Hot (&gt;78°C) — Alerta Térmico</span>
+          </div>
         </div>
       </section>
     </main>
 
     <footer>
       <div class="wrap">
-        Feito com 💜 para setups anime/pastel ·
-        <a href="https://github.com/Galbatoris/KiraFan">GitHub</a> ·
-        <a href="https://github.com/Galbatoris/KiraFan/releases">Releases &amp; Downloads</a>
+        KiraFan v0.0.2 Alpha · Feito por <a href="https://github.com/Galbatoris">Galbatoris</a> ·
+        <a href="https://github.com/Galbatoris/KiraFan">Repositório</a> ·
+        <a href="https://github.com/Galbatoris/KiraFan/releases">Downloads</a>
       </div>
     </footer>
   </body>

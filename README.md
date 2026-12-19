@@ -1,77 +1,112 @@
 <div align="center">
-  <img src="docs/assets/kira.jpg" alt="KiraFan" width="170" style="border-radius: 24px;" />
-  <h1>KiraFan ✨ — Kawaii Fan Control &amp; ARGB Studio</h1>
+  <img src="docs/assets/hologram_concept.jpg" alt="KiraFan Studio Preview" width="840" style="border-radius: 20px;" />
+
+  <h1>🌀 KiraFan — Kawaii Fan Control &amp; ARGB Studio</h1>
+
   <p>
-    <strong>Controle real de fans PWM, curvas inteligentes, 12 modelos animados de ventoinhas, ARGB integrado e 5 avatares de anime de corpo inteiro que reagem à temperatura do seu PC.</strong>
+    <strong>Controle real de fans PWM, curvas inteligentes, 12 modelos animados de ventoinhas, iluminação ARGB integrada e 5 personagens de corpo inteiro que reagem ao vivo à temperatura do seu PC.</strong>
   </p>
+
   <p>
     <a href="https://github.com/Galbatoris/KiraFan/releases/latest">
-      <img src="https://img.shields.io/badge/Download-KiraFan%20Setup%20v2.0.0-ff8cc6?style=for-the-badge&logo=windows&logoColor=161322" alt="Download Windows Installer" />
+      <img src="https://img.shields.io/badge/Download-KiraFan%20v0.0.2%20Alpha-ff8cc6?style=for-the-badge&logo=windows&logoColor=161322" alt="Download Windows Installer" />
     </a>
-    <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-8ce8ff?style=for-the-badge" alt="Windows 10/11 x64" />
-    <img src="https://img.shields.io/badge/ARGB-OpenRGB%20Integrado-c79eff?style=for-the-badge" alt="OpenRGB Integrado" />
+    <a href="https://galbatoris.github.io/KiraFan/">
+      <img src="https://img.shields.io/badge/Site%20Oficial-GitHub%20Pages-8ce8ff?style=for-the-badge" alt="Site Oficial" />
+    </a>
+    <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-c79eff?style=for-the-badge" alt="Windows 10/11 x64" />
+    <img src="https://img.shields.io/badge/ARGB-OpenRGB%20Integrado-8ef5cb?style=for-the-badge" alt="OpenRGB Integrado" />
+    <img src="https://img.shields.io/badge/License-MIT-ffffff?style=for-the-badge" alt="MIT License" />
   </p>
+
+  > ⚠️ **Versão Alpha (`v0.0.2`):** projeto em desenvolvimento ativo! Detecta automaticamente **o hardware real do seu próprio PC** (CPU, GPU, placa-mãe e fans conectadas) — nada de perfis fixos de teste.
 </div>
 
 ---
 
-## ✨ Principais Recursos
+## ✨ O que o KiraFan faz
 
-- **🎛️ Controle Real de Fans PWM (estilo FanControl):** baseado em `LibreHardwareMonitorLib` (C# Bridge nativo), lê temperaturas reais de CPU, GPU e placa-mãe e controla fans com curvas interativas (**Gráfico arrastável**, **Linear**, **Fixa**, **Mix CPU+GPU**, **Sync**) + histerese + restauração automática para BIOS ao fechar.
-- **🌈 Estúdio ARGB Integrado na Instalação:** já inclui o motor **OpenRGB** embutido — controle direto da placa-mãe (`Addressable Header 1 & 2`, `IO Cover`, `PCB`), memórias RAM e periféricos com efeitos nativos de hardware (**Cor Sólida**, **Dual Split 2 Cores**, **Respiração 60 FPS**, **Rainbow**, **Aurora / Water** e **Reativo à Temperatura**) sem pisca-pisca!
-- **🌀 12 Modelos de Fans Animados (giram no RPM real):**
-  - **Aigo DarkFlash INF 32T** *(espelho infinito hexagonal + barras laterais)*
-  - **Aigo DarkFlash AR12 Pro**
-  - **Lian Li Uni Fan SL-INF** & **Lian Li Uni Fan TL LCD** *(com telinha LCD mostrando o RPM ao vivo!)*
-  - **Corsair iCUE QX/QL**, **NZXT F120 RGB Duo**, **Thermalright TL-C12C-S**, **DeepCool FC120**, **Cooler Master MF120 Halo²**, **Rise Mode Crystal**, **Kira Sakura ARGB** e **Noctua NF-A12x25**.
-- **🎭 5 Avatares de Corpo Inteiro (20 artes exclusivas — Frio, Suave, Game e Hot):**
-  - 🌸 **Kira-chan** *(Pastel Gamer)*
-  - 🍊 **Capy-Sensei** *(Capivara Zen)*
-  - 🍓 **Yumi** *(Maid Café Kawaii)*
-  - 🕷️ **Vexia** *(Durona Elegante)*
-  - ⚔️ **Kageha** *(Rebelde Cyber)*
-  - *(+ suporte para subir seus próprios PNGs/GIFs nas Configurações!)*
-- **🎮 Game Sync Reativo (em Configurações):** reage ao **League of Legends** (API oficial `127.0.0.1:2999`), **Resident Evil** (monitor seguro de HUD/HP) e **Valorant** (100% passivo / Vanguard-safe).
+| Recurso | Descrição |
+| --- | --- |
+| 🎛️ **Controle Real de Fans PWM** | Detecta automaticamente os sensores e conectores PWM do seu PC via `LibreHardwareMonitorLib`. Inclui curvas **Gráfico interativo**, **Linear**, **Fixa**, **Mix (CPU + GPU)**, **Sync**, **Histerese** e restauração automática para BIOS ao fechar. |
+| 🌈 **Motor ARGB Integrado** | Já inclui o **OpenRGB** embutido na instalação! Controle placa-mãe, fans ARGB, memórias RAM e periféricos com efeitos nativos de hardware (**Cor Sólida**, **Dual Split**, **Respiração 60 FPS**, **Rainbow**, **Aurora/Water** e **Reativo à Temperatura**) sem pisca-pisca. |
+| 🌀 **12 Modelos de Fans Animados** | As ventoinhas na tela giram na velocidade real (RPM) e brilham com a sua cor ARGB: **Aigo DarkFlash INF 32T**, **AR12 Pro**, **Lian Li Uni Fan SL-INF**, **Lian Li TL LCD** *(com RPM ao vivo no centro!)*, **Corsair QX/QL**, **NZXT F120 Duo**, **Thermalright TL-C12C-S**, **DeepCool FC120**, **Cooler Master Halo²**, **Rise Mode Crystal**, **Sakura ARGB** e **Noctua NF-A12x25**. |
+| 🔮 **2 Layouts Visuais + Cenário Dinâmico** | Alterne em 1 clique entre **Minhas Fans (Cenário Vivo)** — quarto gamer anime que muda com a temperatura — e **Holograma** — avatar projetado sobre um pedestal 3D holográfico com medidores radiais e curva ao vivo! |
+| 🎮 **Game Sync Reativo** | LEDs que reagem a dano, HP baixo, morte e abates no **League of Legends** (API oficial `127.0.0.1:2999`), **Resident Evil** (monitor passivo de HUD) e **Valorant** (100% passivo / Vanguard-safe). |
 
 ---
 
-## 🔮 Novo na v2.0 — Layout Modo Holograma Central!
+## 🎭 5 Personagens Exclusivos (20 Artes de Corpo Inteiro)
 
-<div align="center">
-  <img src="docs/assets/hologram_concept.jpg" alt="KiraFan Hologram Mode v2.0" width="820" />
-  <br/>
-  <sub>Layout <strong>🔮 Holograma</strong> (com alternância em 1 clique para o layout <strong>Clássico</strong>): avatar projetado no centro sobre pedestal holográfico, cercado pelas fans com medidores radiais e curva de ventilação ao vivo.</sub>
-</div>
+Cada avatar muda de expressão, pose, falas e cenário conforme a temperatura do seu PC (**❄️ Frio `<45°C`** · **🌸 Suave `45–64°C`** · **🎮 Game `64–78°C`** · **🔥 Hot `>78°C`**) — e você também pode subir seus próprios **PNGs ou GIFs** (com remoção automática de fundo preto!) em **Configurações → Personagens**:
 
----
-
-## 📥 Como Instalar
-
-1. Acesse a aba **[Releases](https://github.com/Galbatoris/KiraFan/releases)** e baixe o instalador **`KiraFan Setup 2.0.0.exe`**.
-2. Execute o instalador (já inclui o motor de sensores PWM e o motor ARGB OpenRGB integrado — não precisa instalar mais nada!).
-3. Ao abrir o **KiraFan**, aceite o pedido de Administrador do Windows para liberar o controle real de PWM da sua placa-mãe.
-
-> **Dica ARGB:** feche softwares concorrentes de RGB (como ASRock Polychrome Sync, Armoury Crate ou Mystic Light) antes de conectar na aba **Estúdio ARGB** para evitar conflito no barramento SMBus da memória RAM.
+<table>
+  <tr>
+    <td align="center"><img src="docs/assets/kira.jpg" width="150" /><br/><b>🌸 Kira-chan</b><br/><sub>Pastel Gamer</sub></td>
+    <td align="center"><img src="docs/assets/capy.jpg" width="150" /><br/><b>🍊 Capy-Sensei</b><br/><sub>Capivara Zen</sub></td>
+    <td align="center"><img src="docs/assets/yumi.jpg" width="150" /><br/><b>🍓 Yumi</b><br/><sub>Maid Café</sub></td>
+    <td align="center"><img src="docs/assets/vexia.jpg" width="150" /><br/><b>🕷️ Vexia</b><br/><sub>Durona Elegante</sub></td>
+    <td align="center"><img src="docs/assets/kageha.jpg" width="150" /><br/><b>⚔️ Kageha</b><br/><sub>Rebelde Cyber</sub></td>
+  </tr>
+</table>
 
 ---
 
-## 🛠️ Rodando a partir do Código-Fonte
+## 🏠 Cenários Reativos à Temperatura
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/assets/bg_cold.jpg" width="380" /><br/><sub>❄️ Frio (&lt;45°C)</sub></td>
+    <td align="center"><img src="docs/assets/bg_normal.jpg" width="380" /><br/><sub>🌸 Suave (45–64°C)</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/bg_gaming.jpg" width="380" /><br/><sub>🎮 Modo Gamer (64–78°C)</sub></td>
+    <td align="center"><img src="docs/assets/bg_hot.jpg" width="380" /><br/><sub>🔥 Overdrive (&gt;78°C)</sub></td>
+  </tr>
+</table>
+
+---
+
+## 📥 Como Instalar (Windows 10 / 11 x64)
+
+1. Acesse **[Releases](https://github.com/Galbatoris/KiraFan/releases/latest)** e baixe **`KiraFan Setup 0.0.2.exe`**.
+2. Execute o instalador — ele já vem com o **motor de sensores/PWM** e o **motor ARGB (OpenRGB)** integrados!
+3. Ao abrir, aceite o prompt de **Administrador** do Windows para liberar a leitura de sensores e controle PWM da sua placa-mãe.
+4. Na primeira abertura, o KiraFan lê **automaticamente as peças e fans do seu PC**.
+
+> **💡 Dica importante sobre ARGB:** antes de conectar na aba **ARGB**, feche softwares concorrentes de iluminação da placa-mãe (ASRock Polychrome Sync, ASUS Armoury Crate, MSI Mystic Light, Gigabyte GCC) para evitar conflito no barramento SMBus da memória RAM.
+
+---
+
+## 🗺️ Roadmap (Próximas Versões)
+
+- [x] Controle real de fans PWM + curvas estilo FanControl (`v0.0.1`)
+- [x] 5 personagens de corpo inteiro + 12 modelos de fans animados (`v0.0.2`)
+- [x] Cenários reativos à temperatura + Modo Holograma 3D + OpenRGB integrado (`v0.0.2`)
+- [ ] Auto-iniciar com o Windows (minimizado na bandeja)
+- [ ] Mais presets prontos no Game Sync e perfis por executável de jogo
+- [ ] Suporte nativo a mais controladoras USB (Lian Li L-Connect / NZXT / Corsair)
+
+---
+
+## 🛠️ Compilando a partir do Código-Fonte
 
 ```powershell
+git clone https://github.com/Galbatoris/KiraFan.git
+cd KiraFan
 npm install
-powershell -ExecutionPolicy Bypass -File native-bridge\build-bridge.ps1
 npm run build:web
 npm start
 ```
 
-Para gerar o instalador Windows `.exe`:
-
+Para gerar o instalador `.exe`:
 ```powershell
 npm run build:web
 npx electron-builder --win nsis
 ```
 
 ## 📄 Créditos & Licenças
-- Motor de telemetria e controle PWM: [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (MPL-2.0)
+- **KiraFan** — licença [MIT](LICENSE)
+- Telemetria e controle PWM: [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (MPL-2.0)
 - Motor ARGB integrado: [OpenRGB](https://openrgb.org/) (GPL-2.0)
-- Inspirado no projeto [FanControl](https://github.com/Rem0o/FanControl.Releases) de Rem0o.
+- Inspirado no incrível [FanControl](https://github.com/Rem0o/FanControl.Releases) de Rem0o.
