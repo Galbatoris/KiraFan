@@ -922,6 +922,7 @@ export default function App() {
             temperature={mascotTemp}
             avatarPackId={config.avatarPackId || 'kira'}
             customMascots={config.customMascots}
+            customMascotBlend={config.customMascotBlend || 'remove-black'}
             onUpdateFan={handleUpdateFan}
             onManualSpeedChange={handleManualSpeedChange}
             onIdentifyFan={handleIdentifyFan}
@@ -950,6 +951,7 @@ export default function App() {
             temperature={mascotTemp}
             avatarPackId={config.avatarPackId || 'kira'}
             customMascots={config.customMascots}
+            customMascotBlend={config.customMascotBlend || 'remove-black'}
             hologramScanlines={config.hologramScanlines ?? true}
             profiles={config.profiles}
             activeProfileId={activeProfile.id}
@@ -1114,6 +1116,7 @@ export default function App() {
             initialSubTab={settingsSubTab}
             avatarPackId={config.avatarPackId || 'kira'}
             customMascots={config.customMascots}
+            customMascotBlend={config.customMascotBlend || 'remove-black'}
             fans={visibleFans}
             sampleArgb={sampleArgb}
             openrgbConnected={openrgbConnected}
@@ -1122,6 +1125,10 @@ export default function App() {
               showToast('Personagem atualizado! ✨');
             }}
             onUpdateCustomMascot={handleUpdateCustomMascot}
+            onChangeCustomMascotBlend={(mode) => {
+              setConfig((prev) => ({ ...prev, customMascotBlend: mode }));
+              showToast('Modo de fundo do GIF atualizado! ✨');
+            }}
             onApplyModelToAll={handleApplyModelToAll}
             onTriggerGameColor={handleTriggerGameColor}
             onRestoreNormalArgb={() => {

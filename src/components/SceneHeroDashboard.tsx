@@ -12,6 +12,7 @@ import {
 import {
   AvatarPackId,
   ComputedArgbColors,
+  CustomMascotBlendMode,
   CustomMascotImages,
   FanConfig,
   FanCurve,
@@ -39,6 +40,7 @@ interface SceneHeroDashboardProps {
   temperature: number;
   avatarPackId: AvatarPackId;
   customMascots: CustomMascotImages;
+  customMascotBlend: CustomMascotBlendMode;
   onUpdateFan: (fan: FanConfig) => void;
   onManualSpeedChange: (fan: FanConfig, speed: number) => void;
   onIdentifyFan: (fanId: string) => void;
@@ -99,6 +101,7 @@ export const SceneHeroDashboard: React.FC<SceneHeroDashboardProps> = ({
   temperature,
   avatarPackId,
   customMascots,
+  customMascotBlend,
   onUpdateFan,
   onManualSpeedChange,
   onIdentifyFan,
@@ -118,6 +121,7 @@ export const SceneHeroDashboard: React.FC<SceneHeroDashboardProps> = ({
     return moodData.quotes[idx];
   }, [avatarPackId, activeMood, Math.floor(temperature / 5)]);
 
+  const isCustomImg = !!customMascots[activeMood];
   const avatarSrc = customMascots[activeMood] || toHoloCutoutSrc(moodData.img);
   const backdropSrc = MOOD_BACKDROPS[activeMood];
 
@@ -242,16 +246,38 @@ export const SceneHeroDashboard: React.FC<SceneHeroDashboardProps> = ({
           <div className="relative flex items-end justify-center self-end lg:col-span-4">
             <div
               onClick={onOpenAvatarSettings}
-              title="Clique para trocar o personagem em Configurações"
-              className="animate-float relative h-[325px] w-[265px] cursor-pointer"
+              title="Clique para trocar o personagem ou ajustar fundo do GIF em Configurações"
+              className={`animate-float relative h-[325px] w-[265px] cursor-pointer ${
+                isCustomImg && customMascotBlend === 'glass-frame'
+                  ? 'overflow-hidden rounded-3xl border-2 bg-[#161326]/70 shadow-2xl'
+                  : ''
+              }`}
+              style={
+                isCustomImg && customMascotBlend === 'glass-frame'
+                  ? { borderColor: `${moodData.accent}99`, boxShadow: `0 0 28px ${moodData.accent}44` }
+                  : undefined
+              }
             >
               <img
                 src={avatarSrc}
                 alt={pack.name}
-                className="h-full w-full object-contain object-bottom transition-all duration-500"
-                style={{
-                  filter: `drop-shadow(0 0 18px ${moodData.accent}55)`,
-                }}
+                className={`h-full w-full transition-all duration-500 ${
+                  isCustomImg && customMascotBlend === 'glass-frame'
+                    ? 'object-cover'
+                    : 'object-contain object-bottom'
+                }`}
+                style={
+                  isCustomImg && customMascotBlend === 'remove-black'
+                    ? {
+                        mixBlendMode: 'screen',
+                        filter: `contrast(1.16) brightness(1.06) drop-shadow(0 0 14px ${moodData.accent}66)`,
+                      }
+                    : isCustomImg && customMascotBlend === 'glass-frame'
+                      ? undefined
+                      : {
+                          filter: `drop-shadow(0 0 18px ${moodData.accent}55)`,
+                        }
+                }
               />
             </div>
           </div>

@@ -15,6 +15,7 @@ import {
 import {
   AvatarPackId,
   ComputedArgbColors,
+  CustomMascotBlendMode,
   CustomMascotImages,
   FanConfig,
   FanModelId,
@@ -36,11 +37,13 @@ interface SettingsViewProps {
   initialSubTab?: SettingsSubTab;
   avatarPackId: AvatarPackId;
   customMascots: CustomMascotImages;
+  customMascotBlend: CustomMascotBlendMode;
   fans: FanConfig[];
   sampleArgb: ComputedArgbColors;
   openrgbConnected: boolean;
   onSelectAvatarPack: (packId: AvatarPackId) => void;
   onUpdateCustomMascot: (mood: MascotMood, dataUrl?: string) => void;
+  onChangeCustomMascotBlend: (mode: CustomMascotBlendMode) => void;
   onApplyModelToAll: (model: FanModelId) => void;
   onTriggerGameColor: (hex: string, label: string, flashHex?: string) => void;
   onRestoreNormalArgb: () => void;
@@ -52,11 +55,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   initialSubTab = 'avatars',
   avatarPackId,
   customMascots,
+  customMascotBlend,
   fans,
   sampleArgb,
   openrgbConnected,
   onSelectAvatarPack,
   onUpdateCustomMascot,
+  onChangeCustomMascotBlend,
   onApplyModelToAll,
   onTriggerGameColor,
   onRestoreNormalArgb,
@@ -261,6 +266,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <span className="truncate">{activePack.moods[m].label}</span>
                 </button>
               ))}
+            </div>
+
+            {/* Custom GIF / Image Background Mode Selector (fixes fake black boxes on GIFs!) */}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--bg-elevated)] px-3 py-2 border border-[var(--border-soft)]">
+              <span className="text-[11px] font-bold text-[var(--text-secondary)]">
+                Tratamento de fundo para GIF / imagem própria:
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: 'remove-black' as const, label: '✨ Remover Fundo Preto (GIF)' },
+                    { id: 'glass-frame' as const, label: '🖼️ Moldura Glass' },
+                    { id: 'transparent' as const, label: '💎 Já Transparente' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    onClick={() => onChangeCustomMascotBlend(opt.id)}
+                    className="rounded-xl px-2.5 py-1 text-[10px] font-extrabold transition"
+                    style={{
+                      background:
+                        customMascotBlend === opt.id
+                          ? 'linear-gradient(135deg, var(--accent-cyan), var(--accent-pink))'
+                          : 'var(--bg-surface)',
+                      color: customMascotBlend === opt.id ? '#161322' : 'var(--text-muted)',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
             <input
               ref={fileInputRef}

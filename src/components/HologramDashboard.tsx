@@ -13,6 +13,7 @@ import {
 import {
   AvatarPackId,
   ComputedArgbColors,
+  CustomMascotBlendMode,
   CustomMascotImages,
   FanConfig,
   FanCurve,
@@ -37,6 +38,7 @@ interface HologramDashboardProps {
   temperature: number;
   avatarPackId: AvatarPackId;
   customMascots: CustomMascotImages;
+  customMascotBlend: CustomMascotBlendMode;
   hologramScanlines: boolean;
   profiles: KiraFanProfile[];
   activeProfileId: string;
@@ -262,6 +264,7 @@ export const HologramDashboard: React.FC<HologramDashboardProps> = ({
   temperature,
   avatarPackId,
   customMascots,
+  customMascotBlend,
   hologramScanlines,
   profiles,
   activeProfileId,
@@ -285,6 +288,7 @@ export const HologramDashboard: React.FC<HologramDashboardProps> = ({
   const moodData = pack.moods[activeMood];
 
   // Use transparent PNG cutout for true volumetric hologram projection!
+  const isCustomImg = !!customMascots[activeMood];
   const holoSrc = customMascots[activeMood] || toHoloCutoutSrc(moodData.img);
 
   // Distribute fans cleanly like the concept mockup:
@@ -506,13 +510,24 @@ export const HologramDashboard: React.FC<HologramDashboardProps> = ({
             <img
               src={holoSrc}
               alt={pack.name}
-              className="h-full w-full object-contain transition-all duration-500"
-              style={{
-                filter: hologramScanlines
-                  ? `drop-shadow(0 0 8px rgba(140,232,255,0.75)) drop-shadow(0 0 22px ${moodData.accent}88) brightness(1.06) saturate(1.12)`
-                  : `drop-shadow(0 0 12px ${moodData.accent}66)`,
-                opacity: hologramScanlines ? 0.91 : 1,
-              }}
+              className={`h-full w-full transition-all duration-500 ${
+                isCustomImg && customMascotBlend === 'glass-frame'
+                  ? 'rounded-3xl border-2 border-[#8ce8ff]/50 object-cover'
+                  : 'object-contain'
+              }`}
+              style={
+                isCustomImg && customMascotBlend === 'remove-black'
+                  ? {
+                      mixBlendMode: 'screen',
+                      filter: `contrast(1.18) brightness(1.08) drop-shadow(0 0 12px rgba(140,232,255,0.7))`,
+                    }
+                  : {
+                      filter: hologramScanlines
+                        ? `drop-shadow(0 0 8px rgba(140,232,255,0.75)) drop-shadow(0 0 22px ${moodData.accent}88) brightness(1.06) saturate(1.12)`
+                        : `drop-shadow(0 0 12px ${moodData.accent}66)`,
+                      opacity: hologramScanlines ? 0.91 : 1,
+                    }
+              }
             />
 
             {/* Subtle Hologram Scanlines Masked Directly Across Silhouette */}

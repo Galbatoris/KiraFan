@@ -32,6 +32,8 @@ export type AppTheme = 'midnight-kawaii' | 'pastel-dream';
 
 export type DashboardLayoutMode = 'scene' | 'hologram' | 'classic';
 
+export type CustomMascotBlendMode = 'remove-black' | 'glass-frame' | 'transparent';
+
 export interface CurvePoint {
   temp: number; // 20 - 100 °C
   speed: number; // 0 - 100 %
@@ -150,6 +152,7 @@ export interface AppConfig {
   hardwareFanPrefs?: Record<string, Partial<FanConfig>>;
   avatarPackId?: AvatarPackId;
   customMascots: CustomMascotImages;
+  customMascotBlend?: CustomMascotBlendMode;
   mascotTempSensorId: string; // 'max' or sensor id
   simulationMode: boolean;
 }
