@@ -1,0 +1,7 @@
+node_modules/
+dist/
+release/
+bundled-openrgb/
+native-bridge/tmp/
+*.log
+.DS_Store

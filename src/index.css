@@ -1,0 +1,246 @@
+@import "tailwindcss";
+
+:root {
+  --font-display: 'Fredoka', 'Nunito', system-ui, sans-serif;
+  --font-body: 'Nunito', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+/* Midnight Kawaii (Dark Pastel Gaming) */
+[data-theme='midnight-kawaii'] {
+  --bg-base: #151121;
+  --bg-surface: #1e1930;
+  --bg-card: rgba(35, 29, 56, 0.84);
+  --bg-card-hover: rgba(45, 37, 72, 0.92);
+  --bg-elevated: #282142;
+  --border-soft: rgba(255, 168, 214, 0.16);
+  --border-strong: rgba(255, 168, 214, 0.34);
+  --text-primary: #fdf6ff;
+  --text-secondary: #cbbde2;
+  --text-muted: #8f80ad;
+  --accent-pink: #ff8cc6;
+  --accent-lavender: #c79eff;
+  --accent-cyan: #8ce8ff;
+  --accent-mint: #8ef5cb;
+  --accent-peach: #ffb694;
+  --accent-hot: #ff7a8a;
+  --shadow-card: 0 12px 32px rgba(7, 4, 18, 0.45);
+  --bg-mesh: radial-gradient(circle at 12% 15%, rgba(255, 140, 198, 0.14), transparent 36%),
+             radial-gradient(circle at 88% 12%, rgba(140, 232, 255, 0.12), transparent 34%),
+             radial-gradient(circle at 75% 88%, rgba(199, 158, 255, 0.13), transparent 40%),
+             #151121;
+}
+
+/* Pastel Dream (Light Kawaii Gaming) */
+[data-theme='pastel-dream'] {
+  --bg-base: #fcf6ff;
+  --bg-surface: #ffffff;
+  --bg-card: rgba(255, 255, 255, 0.88);
+  --bg-card-hover: rgba(255, 248, 254, 0.98);
+  --bg-elevated: #f6ecff;
+  --border-soft: rgba(214, 152, 206, 0.28);
+  --border-strong: rgba(235, 128, 188, 0.48);
+  --text-primary: #2d1f42;
+  --text-secondary: #624d7d;
+  --text-muted: #937eb0;
+  --accent-pink: #f062aa;
+  --accent-lavender: #9b6ef3;
+  --accent-cyan: #38b6e6;
+  --accent-mint: #2bc491;
+  --accent-peach: #f58c64;
+  --accent-hot: #f2576b;
+  --shadow-card: 0 10px 28px rgba(154, 108, 196, 0.12);
+  --bg-mesh: radial-gradient(circle at 10% 12%, rgba(255, 182, 222, 0.34), transparent 38%),
+             radial-gradient(circle at 88% 15%, rgba(173, 236, 255, 0.34), transparent 38%),
+             radial-gradient(circle at 60% 90%, rgba(216, 186, 255, 0.28), transparent 42%),
+             #fcf6ff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-body);
+  background: var(--bg-mesh);
+  color: var(--text-primary);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.titlebar-drag {
+  -webkit-app-region: drag;
+}
+
+.titlebar-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.kawaii-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(16px);
+  transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
+}
+
+.kawaii-card:hover {
+  border-color: var(--border-strong);
+}
+
+/* Fan rotation keyframes */
+@keyframes fan-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.fan-rotor-spin {
+  transform-origin: center;
+  animation-name: fan-spin;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes float-gentle {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-float {
+  animation: float-gentle 3.4s ease-in-out infinite;
+}
+
+@keyframes pulse-soft {
+  0%, 100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+.animate-pulse-soft {
+  animation: pulse-soft 2.6s ease-in-out infinite;
+}
+
+/* ============ HOLOGRAM MODE v2.0 SHADERS ============ */
+@keyframes holo-float {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-9px) scale(1.012);
+  }
+}
+
+.holo-avatar-float {
+  animation: holo-float 4.2s ease-in-out infinite;
+}
+
+@keyframes holo-scan {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 0 28px;
+  }
+}
+
+.holo-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(140, 232, 255, 0.13) 0px,
+    rgba(140, 232, 255, 0.13) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+  animation: holo-scan 2.4s linear infinite;
+}
+
+@keyframes holo-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.holo-orbit-slow {
+  transform-origin: center;
+  animation: holo-orbit 18s linear infinite;
+}
+
+.holo-orbit-rev {
+  transform-origin: center;
+  animation: holo-orbit 26s linear infinite reverse;
+}
+
+/* Custom kawaii range slider */
+input[type='range'].kawaii-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  outline: none;
+  cursor: pointer;
+}
+
+input[type='range'].kawaii-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--accent-pink), var(--accent-lavender));
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 12px rgba(255, 140, 198, 0.6);
+  transition: transform 0.15s ease;
+}
+
+input[type='range'].kawaii-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(199, 158, 255, 0.28);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 140, 198, 0.48);
+}
