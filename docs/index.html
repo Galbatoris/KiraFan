@@ -265,6 +265,32 @@
           </div>
         </div>
       </section>
+
+      <section id="faq">
+        <h2 class="sec-title">Perguntas Frequentes ❓</h2>
+        <p class="sec-sub">Dúvidas comuns sobre compatibilidade de fans SATA, PWM e ARGB.</p>
+        <div class="grid-3">
+          <div class="card">
+            <h3>🔌 Fans ligadas via SATA funcionam?</h3>
+            <p>
+              <strong>Direto na fonte (só SATA/Molex):</strong> não é possível controlar velocidade nem cor via software, pois não existe fio de dados indo para a placa-mãe.<br/><br/>
+              <strong>Hub SATA com cabo PWM (4 pinos) ou USB na placa-mãe:</strong> funciona normalmente no KiraFan!
+            </p>
+          </div>
+          <div class="card">
+            <h3>🛡️ Por que precisa de Administrador?</h3>
+            <p>
+              Para ler todos os sensores da CPU/placa-mãe e controlar a velocidade PWM dos conectores <code>CHA_FAN</code> / <code>CPU_FAN</code>, o Windows exige execução elevada.
+            </p>
+          </div>
+          <div class="card">
+            <h3>🌈 Dica de ouro para o ARGB</h3>
+            <p>
+              Feche softwares concorrentes de RGB (Polychrome, Armoury Crate, Mystic Light, GCC) antes de conectar no Estúdio ARGB para evitar conflitos no barramento SMBus das memórias RAM.
+            </p>
+          </div>
+        </div>
+      </section>
     </main>
 
     <footer>

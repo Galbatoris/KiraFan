@@ -78,6 +78,29 @@ Cada avatar muda de expressão, pose, falas e cenário conforme a temperatura do
 
 ---
 
+## ❓ Perguntas Frequentes (FAQ)
+
+### 🔌 Minhas fans são ligadas via **SATA / Molex**, o KiraFan consegue controlar?
+Depende de como elas estão conectadas ao seu PC:
+
+| Como suas fans estão ligadas | Controla Velocidade (RPM)? | Controla Cor (ARGB)? |
+| --- | :---: | :---: |
+| **Direto na placa-mãe (`CPU_FAN` / `CHA_FAN` + `ADDR_LED`)** | ✅ Sim | ✅ Sim |
+| **Controladora/Hub SATA + cabo PWM 4 pinos na placa-mãe** | ✅ Sim *(o SATA só alimenta e a placa-mãe controla o giro)* | ✅ Sim *(se tiver cabo 3 pinos 5V ARGB em modo MB Sync)* |
+| **Controladora SATA + cabo USB 2.0 interno** *(Corsair, NZXT, Lian Li, Razer)* | ✅ Sim *(quando suportada pelo LibreHardwareMonitor)* | ✅ Sim *(via OpenRGB)* |
+| **Direto no cabo SATA/Molex da fonte (ou hub só com controle remoto, sem cabo na placa-mãe)** | ❌ Não *(limitação física)* | ❌ Não |
+
+**Por quê?** Cabos SATA/Molex ligados direto na fonte entregam apenas energia fixa (`12V`/`5V`) sem nenhum fio de dados conectado à placa-mãe — por isso nenhum software do Windows (nem a BIOS) consegue ler o RPM ou alterar a velocidade.
+- **Como resolver gastando pouco:** se suas fans tiverem conector de 3/4 pinos, basta usar um **splitter ou hub PWM com cabo para a placa-mãe (`CHA_FAN`)**.
+
+### 🛡️ Por que o KiraFan pede permissão de Administrador?
+O Windows bloqueia acesso direto aos sensores de temperatura da CPU e ao chip SuperIO da placa-mãe (que controla os conectores PWM) para aplicativos comuns. Sem permissão de Administrador, normalmente apenas a placa de vídeo (GPU) fica visível.
+
+### 💡 Os LEDs da minha memória RAM sumiram no software da placa-mãe!
+Isso acontece quando dois programas de RGB (ex: OpenRGB e Polychrome Sync / Armoury Crate) acessam o barramento SMBus da RAM ao mesmo tempo. **Como resolver:** feche ambos os programas, **desligue o PC completamente**, desligue a chave da fonte por **10 segundos** e ligue novamente — e use apenas um software de RGB por vez.
+
+---
+
 ## 🗺️ Roadmap (Próximas Versões)
 
 - [x] Controle real de fans PWM + curvas estilo FanControl (`v0.0.1`)
