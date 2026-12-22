@@ -27,6 +27,8 @@ export interface HardwareFanRpmInfo {
 export interface TelemetryPayload {
   type: 'telemetry';
   isAdmin: boolean;
+  pawnIoInstalled?: boolean;
+  pawnIoVersion?: string | null;
   timestamp: number;
   temperatures: {
     id: string;
@@ -73,6 +75,13 @@ export interface KiraFanAPI {
   close: () => Promise<void>;
   minimizeToTray: () => Promise<void>;
   relaunchAdmin: () => Promise<boolean>;
+  getAutoStart: () => Promise<{ enabled: boolean; startMinimized: boolean }>;
+  setAutoStart: (
+    enabled: boolean,
+    startMinimized?: boolean
+  ) => Promise<{ ok: boolean; enabled: boolean; startMinimized?: boolean; requiresAdmin?: boolean; error?: string }>;
+  getPawnIoStatus: () => Promise<{ installed: boolean; version: string | null }>;
+  openPawnIoDownload: () => Promise<{ ok: boolean; url: string; site: string }>;
   openExternalUrl: (url: string) => Promise<boolean>;
   getBridgeStatus: () => Promise<BridgeStatus>;
   setFanPwm: (id: string, value: number) => Promise<boolean>;
@@ -121,7 +130,7 @@ export interface KiraFanAPI {
   saveConfig: (config: AppConfig) => Promise<boolean>;
   exportConfig: (config: AppConfig) => Promise<{ ok: boolean; filePath?: string }>;
   importConfig: () => Promise<{ ok: boolean; data?: AppConfig; error?: string }>;
-  updateTrayInfo: (info: { cpuTemp: number; gpuTemp: number }) => Promise<void>;
+  updateTrayInfo: (info: { cpuTemp?: number; gpuTemp?: number }) => Promise<void>;
   onTrayProfileSelect: (cb: (profileId: string) => void) => () => void;
 }
 

@@ -22,7 +22,14 @@ import {
   MascotMood,
   TempSensor,
 } from '../types';
-import { AVATAR_PACKS, clamp, evaluateCurve, getMascotMood } from '../engine/fanEngine';
+import {
+  AVATAR_PACKS,
+  clamp,
+  evaluateCurve,
+  findPreferredSensor,
+  getMascotMood,
+  resolveCurveSensor,
+} from '../engine/fanEngine';
 import { FanRenderer } from './FanRenderer';
 
 interface HologramDashboardProps {
@@ -299,11 +306,13 @@ export const HologramDashboard: React.FC<HologramDashboardProps> = ({
   const leftBottomFan = fans[2];
   const extraFans = fans.slice(3);
 
-  const cpuSensor = sensors.find((s) => s.category === 'cpu') || sensors[0];
-  const gpuSensor = sensors.find((s) => s.category === 'gpu') || sensors[1] || cpuSensor;
+  const cpuSensor = findPreferredSensor(sensors, 'cpu');
+  const gpuSensor = findPreferredSensor(sensors, 'gpu');
 
   const mainCurve = curves.find((c) => c.type === 'graph') || curves[0];
-  const curveTargetPwm = mainCurve ? evaluateCurve(mainCurve, sensors, curves, {}, {}) : 50;
+  const mainCurveSensor = mainCurve ? resolveCurveSensor(mainCurve.sensorId, sensors) : undefined;
+  const mainCurveTemp = mainCurveSensor?.value ?? temperature;
+  const curveTargetPwm = mainCurve ? evaluateCurve(mainCurve, sensors, curves, {}, {}, 0, false) : 50;
 
   const buildSmoothWave = (hist: number[]) => {
     const pts = hist.length > 2 ? hist : [44, 46, 45, 48, 47, 46];
@@ -784,7 +793,7 @@ export const HologramDashboard: React.FC<HologramDashboardProps> = ({
             <span className="font-mono-num text-xs font-bold text-[#94a3b8]">
               Alvo Atual:{' '}
               <strong className="text-[#8ce8ff]">{Math.round(curveTargetPwm)}%</strong> em{' '}
-              <strong className="text-[#ff8cc6]">{Math.round(temperature)}°C</strong>
+              <strong className="text-[#ff8cc6]">{Math.round(mainCurveTemp)}°C</strong>
             </span>
           </div>
 
@@ -844,9 +853,9 @@ export const HologramDashboard: React.FC<HologramDashboardProps> = ({
             ))}
 
             {/* Glowing Live Temperature Ring */}
-            <circle cx={tToX(temperature)} cy={sToY(curveTargetPwm)} r="10" fill="#c79eff" opacity="0.25" />
+            <circle cx={tToX(mainCurveTemp)} cy={sToY(curveTargetPwm)} r="10" fill="#c79eff" opacity="0.25" />
             <circle
-              cx={tToX(temperature)}
+              cx={tToX(mainCurveTemp)}
               cy={sToY(curveTargetPwm)}
               r="5"
               fill="#ffffff"

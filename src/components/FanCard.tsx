@@ -59,7 +59,7 @@ export const FanCard: React.FC<FanCardProps> = ({
   onOpenArgbForFan,
 }) => {
   const [editingModel, setEditingModel] = useState(false);
-  const modelInfo = FAN_MODEL_CATALOG[fan.model];
+  const modelInfo = FAN_MODEL_CATALOG[fan.model] || FAN_MODEL_CATALOG['aigo-inf32t'];
   const assignedCurve = curves.find((c) => c.id === fan.curveId);
   const boundCtrl = hardwareControls.find((c) => c.id === fan.hardwareControlId);
 

@@ -21,6 +21,7 @@ import {
   OpenRGBDevice,
 } from '../types';
 import { KAWAII_ARGB_PALETTES } from '../data/defaults';
+import { getMascotMood, TEMP_REACTIVE_BANDS } from '../engine/fanEngine';
 import { FanRenderer } from './FanRenderer';
 
 interface ArgbStudioProps {
@@ -30,8 +31,13 @@ interface ArgbStudioProps {
   computedFanArgb: Record<string, ComputedArgbColors>;
   focusedFanId: string | null;
   onSelectFocusFan: (fanId: string | null) => void;
+  onSyncAllFansToGlobal: () => void;
   onUpdateGlobalArgb: (next: ArgbSettings) => void;
   onUpdateFan: (fan: FanConfig) => void;
+  mascotTemp: number;
+  mascotSensorName: string;
+  mascotTempSensorId: string;
+  onChangeTempSensor: (sensorId: string) => void;
   openrgbConnected: boolean;
   openrgbDevices: OpenRGBDevice[];
   openrgbError: string | null;
@@ -51,7 +57,7 @@ const EFFECTS: { id: ArgbEffectId; label: string; desc: string; icon: string }[]
   { id: 'breathing', label: 'Respiração Hardware', desc: 'Pulso luminoso nativo 60 FPS na placa-mãe e RAM', icon: '🫧' },
   { id: 'rainbow', label: 'Rainbow Hardware', desc: 'Arco-íris nativo 60 FPS sem piscar o SMBus', icon: '🌈' },
   { id: 'aurora', label: 'Aurora / Água / Onda', desc: 'Efeito fluido nativo (Water / Wave / Chase Fade)', icon: '🌌' },
-  { id: 'temp-reactive', label: 'Reativo à Temp', desc: 'Muda automaticamente: Azul (<45°) → Rosa → Vermelho (>78°)', icon: '🌡️' },
+  { id: 'temp-reactive', label: 'Reativo à Temp', desc: 'Azul (<45°) → Rosa (45–63°) → Laranja (64–77°) → Vermelho (78°+)', icon: '🌡️' },
 ];
 
 export const ArgbStudio: React.FC<ArgbStudioProps> = ({
@@ -61,8 +67,13 @@ export const ArgbStudio: React.FC<ArgbStudioProps> = ({
   computedFanArgb,
   focusedFanId,
   onSelectFocusFan,
+  onSyncAllFansToGlobal,
   onUpdateGlobalArgb,
   onUpdateFan,
+  mascotTemp,
+  mascotSensorName,
+  mascotTempSensorId,
+  onChangeTempSensor,
   openrgbConnected,
   openrgbDevices,
   openrgbError,
@@ -120,7 +131,7 @@ export const ArgbStudio: React.FC<ArgbStudioProps> = ({
               </p>
             </div>
             <button
-              onClick={() => onSelectFocusFan(null)}
+              onClick={onSyncAllFansToGlobal}
               className="rounded-xl px-3 py-1.5 text-xs font-extrabold transition"
               style={{
                 background: !selectedFan
@@ -319,6 +330,85 @@ export const ArgbStudio: React.FC<ArgbStudioProps> = ({
               );
             })}
           </div>
+
+          {/* Live Temperature-Reactive Band Status & Sensor Selector */}
+          {activeSettings.effect === 'temp-reactive' && (() => {
+            const currentBand = getMascotMood(mascotTemp);
+            const bandInfo = TEMP_REACTIVE_BANDS[currentBand];
+            return (
+              <div className="mt-3 rounded-2xl border border-white/10 bg-[var(--bg-elevated)] p-3">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="h-3 w-3 rounded-full shadow-md"
+                      style={{
+                        backgroundColor: bandInfo.hex,
+                        boxShadow: `0 0 10px ${bandInfo.hex}`,
+                      }}
+                    />
+                    <span className="text-[11px] font-extrabold text-[var(--text-primary)]">
+                      Agora: {Math.round(mascotTemp)}°C ({mascotSensorName}) · {bandInfo.label}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {([
+                      { id: 'max', label: 'Máx CPU/GPU' },
+                      { id: 'cpu', label: 'CPU' },
+                      { id: 'gpu', label: 'GPU' },
+                    ] as const).map((opt) => {
+                      const isSel = mascotTempSensorId === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          onClick={() => onChangeTempSensor(opt.id)}
+                          className="rounded-lg px-2 py-0.5 text-[10px] font-extrabold transition"
+                          style={{
+                            backgroundColor: isSel ? 'rgba(140, 232, 255, 0.2)' : 'var(--bg-surface)',
+                            color: isSel ? '#8ce8ff' : 'var(--text-muted)',
+                            border: `1px solid ${isSel ? 'rgba(140, 232, 255, 0.5)' : 'transparent'}`,
+                          }}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(['cold', 'normal', 'gaming', 'hot'] as const).map((m) => {
+                    const b = TEMP_REACTIVE_BANDS[m];
+                    const isNow = currentBand === m;
+                    return (
+                      <div
+                        key={m}
+                        className="flex flex-col items-center rounded-xl px-1.5 py-1.5 text-center transition"
+                        style={{
+                          backgroundColor: isNow ? `${b.hex}24` : 'var(--bg-surface)',
+                          border: `1.5px solid ${isNow ? b.hex : 'transparent'}`,
+                        }}
+                      >
+                        <span
+                          className="mb-1 h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: b.hex, boxShadow: isNow ? `0 0 8px ${b.hex}` : 'none' }}
+                        />
+                        <span className="text-[10px] font-extrabold text-[var(--text-primary)]">{b.label}</span>
+                        <span className="font-mono-num text-[9px] text-[var(--text-muted)]">{b.range}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+                {selectedFan && (
+                  <p className="mt-2 text-[10px] text-[var(--accent-peach)]">
+                    Dica: você está editando apenas <strong>{selectedFan.name}</strong>. Clique em{' '}
+                    <button onClick={onSyncAllFansToGlobal} className="underline font-extrabold">
+                      Sincronizar Todas
+                    </button>{' '}
+                    para aplicar nos LEDs reais do PC via OpenRGB.
+                  </p>
+                )}
+              </div>
+            );
+          })()}
         </div>
 
         {/* Right: Real Hardware OpenRGB Per-Zone Controller (Zero Flicker!) */}

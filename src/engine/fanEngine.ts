@@ -74,6 +74,41 @@ export function scaleBrightness(c: RGB, brightnessPct: number): RGB {
 }
 
 /**
+ * Pick the best CPU or GPU temperature sensor strictly within its category (never cross-contaminates CPU/GPU!)
+ */
+export function findPreferredSensor(
+  sensors: TempSensor[],
+  category: 'cpu' | 'gpu' | 'motherboard' | 'storage'
+): TempSensor | undefined {
+  const list = sensors.filter((s) => s.category === category);
+  if (list.length === 0) return undefined;
+  if (category === 'cpu') {
+    return list.find((s) => /tctl|tdie|package|core/i.test(s.name)) || list[0];
+  }
+  if (category === 'gpu') {
+    return list.find((s) => /^gpu core$|\bcore\b/i.test(s.name)) || list[0];
+  }
+  return list[0];
+}
+
+/**
+ * Resolve a curve's sensorId cleanly across both Demo and Real PC hardware
+ * (so default 'sim-cpu-pkg' / 'sim-gpu-core' curves automatically map to real CPU / GPU sensors!).
+ */
+export function resolveCurveSensor(sensorId: string, sensors: TempSensor[]): TempSensor | undefined {
+  if (sensors.length === 0) return undefined;
+  const exact = sensors.find((s) => s.id === sensorId);
+  if (exact) return exact;
+  if (sensorId === 'sim-gpu-core' || sensorId === 'sim-gpu-hot' || /gpu/i.test(sensorId)) {
+    return findPreferredSensor(sensors, 'gpu') || findPreferredSensor(sensors, 'cpu') || sensors[0];
+  }
+  if (sensorId === 'sim-cpu-pkg' || /cpu/i.test(sensorId)) {
+    return findPreferredSensor(sensors, 'cpu') || findPreferredSensor(sensors, 'gpu') || sensors[0];
+  }
+  return findPreferredSensor(sensors, 'cpu') || findPreferredSensor(sensors, 'gpu') || sensors[0];
+}
+
+/**
  * Evaluate a FanControl-style curve given current sensor temperatures and previous effective temperatures (for hysteresis)
  */
 export function evaluateCurve(
@@ -82,7 +117,8 @@ export function evaluateCurve(
   allCurves: FanCurve[],
   fanPwmMap: Record<string, number>,
   hysteresisMemory: Record<string, number>,
-  depth = 0
+  depth = 0,
+  mutateMemory = true
 ): number {
   if (depth > 5) return 50;
 
@@ -101,7 +137,9 @@ export function evaluateCurve(
     const subValues = curve.mixCurveIds
       .map((cid) => allCurves.find((c) => c.id === cid))
       .filter((c): c is FanCurve => !!c && c.id !== curve.id)
-      .map((c) => evaluateCurve(c, sensors, allCurves, fanPwmMap, hysteresisMemory, depth + 1));
+      .map((c) =>
+        evaluateCurve(c, sensors, allCurves, fanPwmMap, hysteresisMemory, depth + 1, mutateMemory)
+      );
     if (subValues.length === 0) return 45;
     if (curve.mixMode === 'avg') {
       return clamp(subValues.reduce((a, b) => a + b, 0) / subValues.length, 0, 100);
@@ -109,7 +147,7 @@ export function evaluateCurve(
     return clamp(Math.max(...subValues), 0, 100);
   }
 
-  const sensor = sensors.find((s) => s.id === curve.sensorId) || sensors[0];
+  const sensor = resolveCurveSensor(curve.sensorId, sensors);
   const rawTemp = sensor ? sensor.value : 45;
 
   // Apply FanControl-style hysteresis
@@ -118,10 +156,10 @@ export function evaluateCurve(
   if (typeof prevTemp === 'number' && curve.hysteresis > 0) {
     if (rawTemp < prevTemp && prevTemp - rawTemp < curve.hysteresis) {
       effectiveTemp = prevTemp;
-    } else {
+    } else if (mutateMemory) {
       hysteresisMemory[curve.id] = rawTemp;
     }
-  } else {
+  } else if (mutateMemory) {
     hysteresisMemory[curve.id] = rawTemp;
   }
 
@@ -159,6 +197,70 @@ export function getMascotMood(temp: number): MascotMood {
   if (temp < 64) return 'normal';
   if (temp < 78) return 'gaming';
   return 'hot';
+}
+
+export interface TempReactiveBandInfo {
+  mood: MascotMood;
+  label: string;
+  range: string;
+  hubRgb: RGB;
+  edgeRgb: RGB;
+  hex: string;
+}
+
+export const TEMP_REACTIVE_BANDS: Record<MascotMood, TempReactiveBandInfo> = {
+  cold: {
+    mood: 'cold',
+    label: 'Frio',
+    range: '< 45°C',
+    hubRgb: { r: 0, g: 200, b: 255 },
+    edgeRgb: { r: 90, g: 230, b: 255 },
+    hex: '#00c8ff',
+  },
+  normal: {
+    mood: 'normal',
+    label: 'Suave',
+    range: '45–63°C',
+    hubRgb: { r: 255, g: 56, b: 168 },
+    edgeRgb: { r: 255, g: 132, b: 210 },
+    hex: '#ff38a8',
+  },
+  gaming: {
+    mood: 'gaming',
+    label: 'Game',
+    range: '64–77°C',
+    hubRgb: { r: 255, g: 118, b: 0 },
+    edgeRgb: { r: 255, g: 175, b: 36 },
+    hex: '#ff7600',
+  },
+  hot: {
+    mood: 'hot',
+    label: 'Hot',
+    range: '78°C+',
+    hubRgb: { r: 255, g: 16, b: 38 },
+    edgeRgb: { r: 255, g: 72, b: 64 },
+    hex: '#ff1026',
+  },
+};
+
+export function getTempReactiveBand(temp: number, prevBand?: MascotMood | null): MascotMood {
+  // Immediate upward transitions + 1.5°C downward hysteresis to prevent SMBus flicker near thresholds
+  if (prevBand === 'hot') {
+    if (temp >= 76.5) return 'hot';
+  }
+  if (temp >= 78) return 'hot';
+
+  if (prevBand === 'gaming') {
+    if (temp >= 62.5) return 'gaming';
+  }
+  if (temp >= 64) return 'gaming';
+
+  if (prevBand === 'normal') {
+    if (temp >= 43.5) return 'normal';
+  }
+  if (temp >= 45) return 'normal';
+
+  return 'cold';
 }
 
 export interface AvatarMoodEntry {
@@ -398,6 +500,94 @@ export const AVATAR_PACKS: Record<AvatarPackId, AvatarPackMeta> = {
       },
     },
   },
+  ren: {
+    id: 'ren',
+    name: 'Ren',
+    emoji: '❄️',
+    styleTag: 'Príncipe Cyber',
+    moods: {
+      cold: {
+        label: 'Café & Gelo ☕',
+        accent: '#8ce8ff',
+        img: './mascots/ren_cold.jpg',
+        quotes: [
+          'Café quente, sistema gelado. Silêncio impecável por aqui.',
+          'Temperatura lá embaixo — pode relaxar que eu seguro o turno.',
+        ],
+      },
+      normal: {
+        label: 'No Estilo 😎',
+        accent: '#7dd3fc',
+        img: './mascots/ren_normal.jpg',
+        quotes: [
+          'Tudo operando com precisão cirúrgica. Sem esforço.',
+          'Sensores estáveis, estilo intacto. Qual é a missão de hoje?',
+        ],
+      },
+      gaming: {
+        label: 'Tático ⚡',
+        accent: '#60a5fa',
+        img: './mascots/ren_gaming.jpg',
+        quotes: [
+          'Modo tático ativado. Elevando o fluxo de ar para manter o desempenho no topo.',
+          'Interessante... finalmente um jogo à altura. Fans em aceleração.',
+        ],
+      },
+      hot: {
+        label: 'Chama Azul 🔥',
+        accent: '#f43f5e',
+        img: './mascots/ren_hot.jpg',
+        quotes: [
+          'Ficou quente por aqui. Liberando rotação máxima nas ventoinhas agora.',
+          'Sem alarme — vou esfriar esse hardware em segundos.',
+        ],
+      },
+    },
+  },
+  kuro: {
+    id: 'kuro',
+    name: 'Kuro',
+    emoji: '🔥',
+    styleTag: 'Rebelde Sombrio',
+    moods: {
+      cold: {
+        label: 'Frio Total 🧊',
+        accent: '#94a3b8',
+        img: './mascots/kuro_cold.jpg',
+        quotes: [
+          'Frio demais... esse PC ainda nem acordou de verdade.',
+          'Silêncio absoluto. Só esperando a próxima batalha começar.',
+        ],
+      },
+      normal: {
+        label: 'De Boa 🎧',
+        accent: '#f87171',
+        img: './mascots/kuro_normal.jpg',
+        quotes: [
+          'Tudo tranquilo no sistema. Vai abrir um jogo pesado ou vai ficar só olhando?',
+          'Temperatura sob controle. Fala aí, o que a gente vai destruir hoje?',
+        ],
+      },
+      gaming: {
+        label: 'Caçada ⚔️',
+        accent: '#ef4444',
+        img: './mascots/kuro_gaming.jpg',
+        quotes: [
+          'Agora sim ficou divertido! Sobe o giro dessas fans e bora pra cima!',
+          'Desempenho no limite! Não vou deixar o calor derrubar seu FPS.',
+        ],
+      },
+      hot: {
+        label: 'Fúria Rubra 🔥',
+        accent: '#ff3b5c',
+        img: './mascots/kuro_hot.jpg',
+        quotes: [
+          'AÍ SIM!! O PC tá pegando fogo! Ventilação em 100% — aguenta o tranco!',
+          'Calor infernal detectado! Ativando exaustão máxima agora mesmo!',
+        ],
+      },
+    },
+  },
 };
 
 export const MASCOT_META = AVATAR_PACKS.kira.moods;
@@ -472,22 +662,11 @@ export function computeArgbColors(
     }
 
     case 'temp-reactive': {
-      // Smoothly map 30°C -> 85°C across Ice Blue -> Mint -> Sakura Pink -> Coral Hot
-      const t = clamp((currentTemp - 30) / 55, 0, 1);
-      const cCold: RGB = { r: 132, g: 228, b: 255 };
-      const cMint: RGB = { r: 142, g: 245, b: 203 };
-      const cPink: RGB = { r: 255, g: 140, b: 198 };
-      const cHot: RGB = { r: 255, g: 92, b: 112 };
-      if (t < 0.33) {
-        hub = lerpRgb(cCold, cMint, t / 0.33);
-        edge = lerpRgb(cCold, cMint, clamp((t + 0.1) / 0.33, 0, 1));
-      } else if (t < 0.68) {
-        hub = lerpRgb(cMint, cPink, (t - 0.33) / 0.35);
-        edge = lerpRgb(cMint, cPink, clamp((t - 0.25) / 0.35, 0, 1));
-      } else {
-        hub = lerpRgb(cPink, cHot, (t - 0.68) / 0.32);
-        edge = cHot;
-      }
+      // Unmistakable, vivid colors synced 1:1 with the 4 temperature bands:
+      // <45°C Ice Blue -> 45-63°C Sakura Pink -> 64-77°C Gamer Orange -> >=78°C Alert Red
+      const band = TEMP_REACTIVE_BANDS[getMascotMood(currentTemp)];
+      hub = band.hubRgb;
+      edge = band.edgeRgb;
       break;
     }
   }

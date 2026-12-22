@@ -71,6 +71,13 @@ class OpenRGBClient extends EventEmitter {
     this.devices = [];
     this.host = '127.0.0.1';
     this.port = 6742;
+    this._opQueue = Promise.resolve();
+  }
+
+  _enqueue(fn) {
+    const next = this._opQueue.then(fn, fn);
+    this._opQueue = next.catch(() => {});
+    return next;
   }
 
   buildPacket(deviceId, packetId, payload = Buffer.alloc(0)) {
@@ -154,11 +161,13 @@ class OpenRGBClient extends EventEmitter {
       });
 
       sock.on('data', (chunk) => {
+        if (this.socket !== sock) return;
         this.recvBuffer = Buffer.concat([this.recvBuffer, chunk]);
         this._drainBuffer();
       });
 
       sock.on('error', (err) => {
+        if (this.socket !== sock) return;
         clearTimeout(timer);
         this.connected = false;
         if (!settled) {
@@ -170,6 +179,7 @@ class OpenRGBClient extends EventEmitter {
       });
 
       sock.on('close', () => {
+        if (this.socket !== sock) return;
         this.connected = false;
         this.devices = [];
         for (const p of this.pending) {
@@ -183,12 +193,18 @@ class OpenRGBClient extends EventEmitter {
   }
 
   disconnect() {
-    if (this.socket) {
+    const oldSock = this.socket;
+    this.socket = null;
+    if (oldSock) {
       try {
-        this.socket.destroy();
+        oldSock.destroy();
       } catch {}
-      this.socket = null;
     }
+    for (const p of this.pending) {
+      clearTimeout(p.timeout);
+      p.reject(new Error('Conexão OpenRGB desconectada'));
+    }
+    this.pending = [];
     this.connected = false;
     this.devices = [];
     this.recvBuffer = Buffer.alloc(0);
@@ -216,7 +232,13 @@ class OpenRGBClient extends EventEmitter {
       this.recvBuffer = this.recvBuffer.subarray(16 + dataSize);
 
       if (packetId === PACKET.DEVICE_LIST_UPDATED) {
-        this.refreshDevices().catch(() => {});
+        this.refreshDevices()
+          .then((devices) => {
+            if (this.connected) {
+              this.emit('status', { connected: true, host: this.host, port: this.port, devices });
+            }
+          })
+          .catch(() => {});
         continue;
       }
 
@@ -510,10 +532,20 @@ class OpenRGBClient extends EventEmitter {
    * built-in hardware modes (ASRock Polychrome USB, ENE DRAM, Redragon, etc.) so animations
    * run smoothly at 60 FPS inside the hardware with ZERO SMBus flickering!
    */
-  async applySmartEffect(deviceId, effect, primaryRgb, secondaryRgb, zoneRgbMap = {}, speedPct = 50) {
+  applySmartEffect(deviceId, effect, primaryRgb, secondaryRgb, zoneRgbMap = {}, speedPct = 50) {
+    return this._enqueue(() =>
+      this._applySmartEffectNow(deviceId, effect, primaryRgb, secondaryRgb, zoneRgbMap, speedPct)
+    );
+  }
+
+  async _applySmartEffectNow(deviceId, effect, primaryRgb, secondaryRgb, zoneRgbMap = {}, speedPct = 50) {
     if (!this.connected || !this.socket) return false;
     const dev = this.devices.find((d) => d.id === deviceId);
     if (!dev) return false;
+
+    const isMotherboard =
+      dev.type === 'Motherboard' ||
+      /asrock|polychrome|b550|steel legend|asus|aura|msi|mystic|gigabyte|aorus/i.test(dev.name);
 
     const modes = dev.modes || [];
     const findMode = (patterns) => {
@@ -538,14 +570,13 @@ class OpenRGBClient extends EventEmitter {
       chosenMode = findMode([/^breathing$/i, /^pulse$/i, /^static$/i]);
     } else {
       // solid, dual-split, temp-reactive -> hardware Static!
-      const isMotherboard = dev.type === 'Motherboard' || /asrock|polychrome|b550|steel legend/i.test(dev.name);
       chosenMode = isMotherboard
         ? findMode([/^static$/i, /^direct$/i])
         : findMode([/^direct$/i, /^static$/i]);
     }
 
     if (!chosenMode) {
-      return this.applySmartStatic(deviceId, primaryRgb, zoneRgbMap);
+      return this._applySmartStaticNow(deviceId, primaryRgb, zoneRgbMap);
     }
 
     // Scale speed cleanly into the mode's exact [speedMin, speedMax] range
@@ -573,8 +604,10 @@ class OpenRGBClient extends EventEmitter {
 
     // If mode accepts per-LED colors (Static, Breathing, Direct...), send 1 atomic full-device frame!
     if (usesPerLed && dev.ledCount > 0 && !isOff) {
-      await sleep(110);
+      // Motherboards (e.g. ASRock Polychrome USB) write mode across 6+ zones over HID and need ~220ms to settle
+      await sleep(isMotherboard ? 220 : 110);
       const fullFrame = [];
+      const onboardZoneFrames = [];
       if (dev.zones && dev.zones.length > 0) {
         for (let zi = 0; zi < dev.zones.length; zi++) {
           const z = dev.zones[zi];
@@ -582,15 +615,32 @@ class OpenRGBClient extends EventEmitter {
           let rgb = zoneRgbMap[z.id] || primaryRgb;
           if (effect === 'dual-split' && !zoneRgbMap[z.id] && secondaryRgb) {
             // Split zones cleanly: even zones = primary, odd zones = secondary!
-            // (On ASRock B550M: Header 1 = Primary, Header 2 = Secondary, IO Cover = Primary, PCB = Secondary!)
             rgb = zi % 2 === 0 ? primaryRgb : secondaryRgb;
           }
-          for (let i = 0; i < z.ledCount; i++) fullFrame.push(rgb);
+          const zColors = [];
+          for (let i = 0; i < z.ledCount; i++) {
+            fullFrame.push(rgb);
+            zColors.push(rgb);
+          }
+          if (isMotherboard && z.ledCount <= 20) {
+            onboardZoneFrames.push({ zoneId: z.id, colors: zColors });
+          }
         }
       }
       while (fullFrame.length < dev.ledCount) fullFrame.push(primaryRgb);
       if (fullFrame.length > dev.ledCount) fullFrame.length = dev.ledCount;
       this.updateDeviceLeds(deviceId, fullFrame);
+
+      // Reinforce small onboard motherboard zones (IO Cover, PCB/PCH, 12V RGB headers) individually
+      // so controllers that drop tail zones during full-buffer writes always sync every onboard LED!
+      if (isMotherboard && onboardZoneFrames.length > 0) {
+        await sleep(90);
+        for (const zf of onboardZoneFrames) {
+          if (!this.connected || !this.socket) break;
+          this.updateZoneLeds(deviceId, zf.zoneId, zf.colors);
+          await sleep(35);
+        }
+      }
     }
 
     return true;
@@ -600,7 +650,11 @@ class OpenRGBClient extends EventEmitter {
    * Smart static color apply — works reliably on ASRock Polychrome USB/v2 (B550M Steel Legend),
    * ENE DRAM, Redragon mice, ASUS Aura, MSI Mystic Light, Gigabyte, Lian Li, Corsair, etc.!
    */
-  async applySmartStatic(deviceId, fallbackRgb, zoneRgbMap = {}) {
+  applySmartStatic(deviceId, fallbackRgb, zoneRgbMap = {}) {
+    return this._enqueue(() => this._applySmartStaticNow(deviceId, fallbackRgb, zoneRgbMap));
+  }
+
+  async _applySmartStaticNow(deviceId, fallbackRgb, zoneRgbMap = {}) {
     if (!this.connected || !this.socket) return false;
     const dev = this.devices.find((d) => d.id === deviceId);
     if (!dev) return false;
@@ -609,10 +663,11 @@ class OpenRGBClient extends EventEmitter {
     const directMode = modes.find((m) => /^direct$/i.test(m.name));
     const staticMode = modes.find((m) => /^static$/i.test(m.name));
 
-    // CRITICAL FOR ASROCK B550M STEEL LEGEND (Polychrome USB):
-    // Prefer hardware "Static" mode (id 1, PER_LED) on Motherboards over "Direct" (id 15),
-    // and send ALL zones combined in ONE atomic UPDATE_LEDS (1050) packet!
-    const isMotherboard = dev.type === 'Motherboard' || /asrock|polychrome|b550|steel legend/i.test(dev.name);
+    // Prefer hardware "Static" mode (PER_LED) on Motherboards over "Direct",
+    // and send ALL zones combined in ONE atomic UPDATE_LEDS (1050) packet + onboard zone reinforcement!
+    const isMotherboard =
+      dev.type === 'Motherboard' ||
+      /asrock|polychrome|b550|steel legend|asus|aura|msi|mystic|gigabyte|aorus/i.test(dev.name);
     const chosenPerLedMode = isMotherboard
       ? (staticMode && (staticMode.flags & MODE_FLAG.HAS_PER_LED_COLOR) ? staticMode : null) ||
         (directMode && (directMode.flags & MODE_FLAG.HAS_PER_LED_COLOR) ? directMode : null)
@@ -621,21 +676,37 @@ class OpenRGBClient extends EventEmitter {
 
     if (chosenPerLedMode && dev.ledCount > 0) {
       this.updateMode(deviceId, chosenPerLedMode, null, COLOR_MODE.PER_LED);
-      await sleep(120);
+      await sleep(isMotherboard ? 220 : 120);
 
       // Build ONE atomic full-device LED frame combining every zone's exact color!
       const fullFrame = [];
+      const onboardZoneFrames = [];
       if (dev.zones && dev.zones.length > 0) {
         for (const z of dev.zones) {
           if (z.ledCount <= 0) continue;
           const rgb = zoneRgbMap[z.id] || fallbackRgb;
-          for (let i = 0; i < z.ledCount; i++) fullFrame.push(rgb);
+          const zColors = [];
+          for (let i = 0; i < z.ledCount; i++) {
+            fullFrame.push(rgb);
+            zColors.push(rgb);
+          }
+          if (isMotherboard && z.ledCount <= 20) {
+            onboardZoneFrames.push({ zoneId: z.id, colors: zColors });
+          }
         }
       }
       while (fullFrame.length < dev.ledCount) fullFrame.push(fallbackRgb);
       if (fullFrame.length > dev.ledCount) fullFrame.length = dev.ledCount;
 
       this.updateDeviceLeds(deviceId, fullFrame);
+      if (isMotherboard && onboardZoneFrames.length > 0) {
+        await sleep(90);
+        for (const zf of onboardZoneFrames) {
+          if (!this.connected || !this.socket) break;
+          this.updateZoneLeds(deviceId, zf.zoneId, zf.colors);
+          await sleep(35);
+        }
+      }
       return true;
     }
 

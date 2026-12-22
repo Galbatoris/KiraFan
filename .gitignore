@@ -2,8 +2,8 @@ node_modules/
 dist/
 release/
 bundled-openrgb/
+assets-local/
 native-bridge/tmp/
 native-bridge/bin/*.sys
 *.log
 .DS_Store
-

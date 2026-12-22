@@ -47,6 +47,21 @@ export const GameSyncStudio: React.FC<GameSyncStudioProps> = ({
   const [ultCooldownPct, setUltCooldownPct] = useState(100);
   const [ultCdSeconds, setUltCdSeconds] = useState(8);
   const ultIntervalRef = useRef<number | null>(null);
+  const hudZoneRef = useRef(hudZone);
+  const selectedGameRef = useRef(selectedGame);
+  const onTriggerRef = useRef(onTriggerGameColor);
+
+  useEffect(() => {
+    hudZoneRef.current = hudZone;
+  }, [hudZone]);
+
+  useEffect(() => {
+    selectedGameRef.current = selectedGame;
+  }, [selectedGame]);
+
+  useEffect(() => {
+    onTriggerRef.current = onTriggerGameColor;
+  }, [onTriggerGameColor]);
 
   // League of Legends official Live Client Data API listener
   useEffect(() => {
@@ -64,7 +79,7 @@ export const GameSyncStudio: React.FC<GameSyncStudioProps> = ({
           lastColorKeyRef.current = 'lol-dead';
           setActiveHex('#050508');
           setDetectedStatus(`💀 ${st.champion} morreu! LEDs apagados (renasce em ${st.respawnTimer || 0}s)`);
-          onTriggerGameColor('#000000', 'LoL: Morto (LEDs apagados)');
+          onTriggerRef.current('#000000', 'LoL: Morto (LEDs apagados)');
         }
         return;
       }
@@ -72,7 +87,7 @@ export const GameSyncStudio: React.FC<GameSyncStudioProps> = ({
       if (st.celebration) {
         setActiveHex('#ffd84d');
         setDetectedStatus(`🏆 ${st.champion}: ${st.celebration}! Flash Dourado!`);
-        onTriggerGameColor('#ffd84d', `LoL: ${st.celebration}!`, '#ffffff');
+        onTriggerRef.current('#ffd84d', `LoL: ${st.celebration}!`, '#ffffff');
         lastColorKeyRef.current = 'lol-kill';
         return;
       }
@@ -91,19 +106,19 @@ export const GameSyncStudio: React.FC<GameSyncStudioProps> = ({
         if (key === 'lol-dmg') {
           setActiveHex('#ff1e42');
           setDetectedStatus(`🩸 ${st.champion} tomou dano! (${hp}% HP)`);
-          onTriggerGameColor('#ff1e42', `LoL: Dano (${hp}% HP)`);
+          onTriggerRef.current('#ff1e42', `LoL: Dano (${hp}% HP)`);
         } else if (key === 'lol-fine') {
           setActiveHex('#22e58a');
           setDetectedStatus(`💚 ${st.champion} saudável (${hp}% HP)${st.rUnlocked ? ' · Ult R liberada!' : ''}`);
-          onTriggerGameColor('#22e58a', `LoL: HP Verde (${hp}%)`);
+          onTriggerRef.current('#22e58a', `LoL: HP Verde (${hp}%)`);
         } else if (key === 'lol-caution') {
           setActiveHex('#ffaa33');
           setDetectedStatus(`🧡 ${st.champion} em atenção (${hp}% HP)`);
-          onTriggerGameColor('#ffaa33', `LoL: HP Atenção (${hp}%)`);
+          onTriggerRef.current('#ffaa33', `LoL: HP Atenção (${hp}%)`);
         } else {
           setActiveHex('#ff2442');
           setDetectedStatus(`❤️ ${st.champion} HP CRÍTICO! (${hp}% HP)`);
-          onTriggerGameColor('#ff2442', `LoL: HP Crítico (${hp}%)`);
+          onTriggerRef.current('#ff2442', `LoL: HP Crítico (${hp}%)`);
         }
       }
     });
@@ -129,7 +144,13 @@ export const GameSyncStudio: React.FC<GameSyncStudioProps> = ({
   };
 
   useEffect(() => {
-    return () => stopScreenWatcher();
+    return () => {
+      stopScreenWatcher();
+      if (ultIntervalRef.current) {
+        window.clearInterval(ultIntervalRef.current);
+        ultIntervalRef.current = null;
+      }
+    };
   }, []);
 
   // Safe Screen HUD Color Watcher (Resident Evil HP / Valorant Ult / Damage Vignette!)
@@ -138,6 +159,7 @@ export const GameSyncStudio: React.FC<GameSyncStudioProps> = ({
       setDetectedStatus('Disponível no App Desktop.');
       return;
     }
+    stopScreenWatcher();
     try {
       const sourceId = await window.kirafan.getScreenSourceId();
       if (!sourceId) {
@@ -176,18 +198,19 @@ export const GameSyncStudio: React.FC<GameSyncStudioProps> = ({
         if (!ctx || video.readyState < 2) return;
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-        // Select region based on hudZone
+        // Select region based on current hudZone
+        const curZone = hudZoneRef.current;
         let sx = 0,
           sy = 34,
           sw = 32,
           sh = 20;
-        if (hudZone === 'bottom-right') {
+        if (curZone === 'bottom-right') {
           sx = 64;
           sy = 34;
-        } else if (hudZone === 'top-left') {
+        } else if (curZone === 'top-left') {
           sx = 0;
           sy = 0;
-        } else if (hudZone === 'edges') {
+        } else if (curZone === 'edges') {
           sx = 0;
           sy = 0;
           sw = 96;
@@ -220,7 +243,7 @@ export const GameSyncStudio: React.FC<GameSyncStudioProps> = ({
         let stateKey = 'neutral';
         if (avgBright < 12) {
           stateKey = 'dead';
-        } else if (selectedGame === 'valorant' && goldPct > 6) {
+        } else if (selectedGameRef.current === 'valorant' && goldPct > 6) {
           stateKey = 'ult-gold';
         } else if (redPct > 7) {
           stateKey = 'danger-red';
@@ -235,23 +258,23 @@ export const GameSyncStudio: React.FC<GameSyncStudioProps> = ({
           if (stateKey === 'dead') {
             setActiveHex('#000000');
             setDetectedStatus('💀 Tela escura / Morte detectada — LEDs apagados até renascer!');
-            onTriggerGameColor('#000000', 'Game Sync: Morte (LEDs OFF)');
+            onTriggerRef.current('#000000', 'Game Sync: Morte (LEDs OFF)');
           } else if (stateKey === 'ult-gold') {
             setActiveHex('#ffd84d');
-            setDetectedStatus('✨ Ult Dourada detectada (Chamber / Dourado)!');
-            onTriggerGameColor('#ffd84d', 'Valorant: Ult Dourada!');
+            setDetectedStatus('✨ Ult Dourada detectada (Dourado)!');
+            onTriggerRef.current('#ffd84d', 'Valorant: Ult Dourada!');
           } else if (stateKey === 'danger-red') {
             setActiveHex('#ff1e3c');
             setDetectedStatus('🩸 Dano / HP Vermelho (Danger) detectado!');
-            onTriggerGameColor('#ff1e3c', 'Game Sync: Dano / Perigo!');
+            onTriggerRef.current('#ff1e3c', 'Game Sync: Dano / Perigo!');
           } else if (stateKey === 'caution-orange') {
             setActiveHex('#ffaa33');
             setDetectedStatus('🧡 HP Atenção (Caution / Laranja) detectado!');
-            onTriggerGameColor('#ffaa33', 'Game Sync: Atenção!');
+            onTriggerRef.current('#ffaa33', 'Game Sync: Atenção!');
           } else if (stateKey === 'fine-green') {
             setActiveHex('#22e58a');
             setDetectedStatus('💚 HP Saudável (Fine / Verde) detectado!');
-            onTriggerGameColor('#22e58a', 'Game Sync: HP Verde!');
+            onTriggerRef.current('#22e58a', 'Game Sync: HP Verde!');
           }
         }
       }, 650);
@@ -673,20 +696,17 @@ export const GameSyncStudio: React.FC<GameSyncStudioProps> = ({
               </div>
             </div>
 
-            {/* Honest Hardware Compatibility Guide for Machenike K500 & Aula */}
+            {/* Honest Keyboard RGB Compatibility Guide */}
             <div className="rounded-2xl bg-[var(--bg-elevated)] p-3 text-[11px] leading-relaxed text-[var(--text-secondary)] border border-[var(--border-soft)]">
               <div className="mb-1 flex items-center gap-1.5 font-extrabold text-[var(--accent-pink)]">
-                <ShieldCheck className="h-3.5 w-3.5" /> Compatibilidade do Teclado (Machenike K500 &amp; Aula)
+                <ShieldCheck className="h-3.5 w-3.5" /> Compatibilidade de Teclados RGB (Tecla por Tecla)
               </div>
               <ul className="list-disc space-y-1 pl-4 text-[10.5px]">
                 <li>
-                  <strong>Machenike K500:</strong> o firmware dele é fechado (não aceita controle tecla-por-tecla via OpenRGB/USB em tempo real).
+                  <strong>Teclados com firmware fechado:</strong> muitos teclados mecânicos de entrada/custom não aceitam controle tecla-por-tecla via OpenRGB/USB em tempo real.
                 </li>
                 <li>
-                  <strong>Futuro Aula (F75 / F87 / F99):</strong> a maioria dos Aula padrão também usa firmware fechado sem modo Direct por tecla!
-                </li>
-                <li>
-                  <strong>Dica para quando trocar:</strong> se você quiser controlar <strong>só a tecla R</strong> acendendo/apagando com a Ult, escolha um teclado com <strong>OpenRGB / QMK Direct Mode</strong> (ex: <em>Keychron Q/V/K Pro, Razer Chroma, Corsair, Logitech G, HyperX Alloy ou Wooting</em>).
+                  <strong>Teclados compatíveis com OpenRGB / QMK Direct Mode:</strong> permitem controlar teclas individuais (ex: acender a tecla <strong>R</strong> quando a Ult volta) em modelos como <em>Keychron Q/V/K Pro, Razer Chroma, Corsair, Logitech G, HyperX Alloy e Wooting</em>.
                 </li>
               </ul>
             </div>

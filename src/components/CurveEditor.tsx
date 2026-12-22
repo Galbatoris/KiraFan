@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Activity, Copy, Layers, Plus, Trash2, Sparkles } from 'lucide-react';
 import { CurvePoint, CurveType, FanConfig, FanCurve, TempSensor } from '../types';
-import { clamp, evaluateCurve } from '../engine/fanEngine';
+import { clamp, evaluateCurve, resolveCurveSensor } from '../engine/fanEngine';
 
 interface CurveEditorProps {
   curves: FanCurve[];
@@ -51,6 +51,7 @@ export const CurveEditor: React.FC<CurveEditorProps> = ({
 }) => {
   const [selectedId, setSelectedId] = useState<string>(curves[0]?.id || '');
   const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const justDraggedRef = useRef<boolean>(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
 
   const selected = curves.find((c) => c.id === selectedId) || curves[0];
@@ -110,7 +111,12 @@ export const CurveEditor: React.FC<CurveEditorProps> = ({
 
   const deleteCurve = (id: string) => {
     if (curves.length <= 1) return;
-    const remaining = curves.filter((c) => c.id !== id);
+    const remaining = curves
+      .filter((c) => c.id !== id)
+      .map((c) => ({
+        ...c,
+        mixCurveIds: c.mixCurveIds.filter((mid) => mid !== id),
+      }));
     onUpdateCurves(remaining);
     if (selectedId === id) setSelectedId(remaining[0].id);
   };
@@ -125,6 +131,7 @@ export const CurveEditor: React.FC<CurveEditorProps> = ({
 
   const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (dragIdx === null || !selected || selected.type !== 'graph') return;
+    justDraggedRef.current = true;
     const { x, y } = getSvgCoords(e);
     const temp = xToTemp(x);
     const speed = yToSpeed(y);
@@ -141,6 +148,10 @@ export const CurveEditor: React.FC<CurveEditorProps> = ({
   };
 
   const handleSvgClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (justDraggedRef.current) {
+      justDraggedRef.current = false;
+      return;
+    }
     if (!selected || selected.type !== 'graph' || dragIdx !== null) return;
     if ((e.target as SVGElement).dataset.point === 'true') return;
     const rect = svgRef.current?.getBoundingClientRect();
@@ -160,8 +171,8 @@ export const CurveEditor: React.FC<CurveEditorProps> = ({
 
   if (!selected) return null;
 
-  const currentOutput = evaluateCurve(selected, sensors, curves, fanPwmMap, hysteresisMemory);
-  const activeSensor = sensors.find((s) => s.id === selected.sensorId) || sensors[0];
+  const currentOutput = evaluateCurve(selected, sensors, curves, fanPwmMap, hysteresisMemory, 0, false);
+  const activeSensor = resolveCurveSensor(selected.sensorId, sensors);
   const activeTemp = activeSensor?.value ?? 45;
 
   // Build polyline points for graph / linear / flat
@@ -207,7 +218,7 @@ export const CurveEditor: React.FC<CurveEditorProps> = ({
 
         <div className="space-y-2">
           {curves.map((c) => {
-            const val = evaluateCurve(c, sensors, curves, fanPwmMap, hysteresisMemory);
+            const val = evaluateCurve(c, sensors, curves, fanPwmMap, hysteresisMemory, 0, false);
             const active = c.id === selected.id;
             return (
               <div
@@ -349,7 +360,7 @@ export const CurveEditor: React.FC<CurveEditorProps> = ({
                   Sensor de Temperatura
                 </label>
                 <select
-                  value={selected.sensorId}
+                  value={activeSensor?.id || selected.sensorId}
                   onChange={(e) => updateSelected({ sensorId: e.target.value })}
                   className="w-full rounded-xl bg-[var(--bg-elevated)] px-3 py-2 text-xs font-bold text-[var(--text-primary)] border border-[var(--border-soft)] outline-none"
                 >
@@ -495,6 +506,8 @@ export const CurveEditor: React.FC<CurveEditorProps> = ({
                     className="cursor-grab active:cursor-grabbing"
                     onPointerDown={(e) => {
                       e.stopPropagation();
+                      justDraggedRef.current = false;
+                      try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch {}
                       setDragIdx(idx);
                     }}
                     onDoubleClick={(e) => {
@@ -512,6 +525,7 @@ export const CurveEditor: React.FC<CurveEditorProps> = ({
                       strokeWidth="3"
                     />
                     <text
+                      data-point="true"
                       x={tempToX(pt.temp)}
                       y={speedToY(pt.speed) - 12}
                       textAnchor="middle"
@@ -555,7 +569,16 @@ export const CurveEditor: React.FC<CurveEditorProps> = ({
                   min={item.min}
                   max={item.max}
                   value={selected[item.key]}
-                  onChange={(e) => updateSelected({ [item.key]: Number(e.target.value) })}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    if (item.key === 'minTemp') {
+                      updateSelected({ minTemp: v, maxTemp: Math.max(selected.maxTemp, v + 5) });
+                    } else if (item.key === 'maxTemp') {
+                      updateSelected({ maxTemp: Math.max(v, selected.minTemp + 5) });
+                    } else {
+                      updateSelected({ [item.key]: v });
+                    }
+                  }}
                   className="kawaii-slider w-full"
                 />
               </div>

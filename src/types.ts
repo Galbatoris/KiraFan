@@ -26,7 +26,22 @@ export type CurveType = 'graph' | 'linear' | 'flat' | 'mix' | 'sync';
 
 export type MascotMood = 'cold' | 'normal' | 'gaming' | 'hot';
 
-export type AvatarPackId = 'kira' | 'capy' | 'yumi' | 'vexia' | 'kageha';
+export type AvatarPackId = 'kira' | 'capy' | 'yumi' | 'vexia' | 'kageha' | 'ren' | 'kuro';
+
+export interface VoiceSettings {
+  enabled: boolean;
+  volume: number; // 0-100
+  mode: 'both' | 'voice-only' | 'sfx-only';
+  cooldownSec: number; // anti-spam cooldown in seconds
+  voiceName: string; // 'auto' or exact SpeechSynthesisVoice name
+}
+
+export interface CustomVoiceClips {
+  cold?: string; // base64 audio data URL
+  normal?: string;
+  gaming?: string;
+  hot?: string;
+}
 
 export type AppTheme = 'midnight-kawaii' | 'pastel-dream';
 
@@ -123,6 +138,8 @@ export interface BridgeStatus {
   available: boolean;
   running: boolean;
   isAdmin: boolean;
+  pawnIoInstalled?: boolean;
+  pawnIoVersion?: string | null;
   error: string | null;
 }
 
@@ -153,6 +170,8 @@ export interface AppConfig {
   avatarPackId?: AvatarPackId;
   customMascots: CustomMascotImages;
   customMascotBlend?: CustomMascotBlendMode;
+  voice?: VoiceSettings;
+  customVoices?: CustomVoiceClips;
   mascotTempSensorId: string; // 'max' or sensor id
   simulationMode: boolean;
 }

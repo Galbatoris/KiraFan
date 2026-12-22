@@ -1,6 +1,6 @@
 {
   "name": "kirafan",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "KiraFan — Kawaii Pastel Gaming Fan Control & ARGB Studio for Windows",
   "author": "Galbatoris",
   "homepage": "https://github.com/Galbatoris/KiraFan",
@@ -17,7 +17,7 @@
     "start": "electron .",
     "start:admin": "powershell -NoProfile -Command \"Start-Process -FilePath 'cmd.exe' -ArgumentList '/c cd /d \\\"%CD%\\\" && npm.cmd start' -Verb RunAs\"",
     "pack": "npm run build:web && electron-builder --dir",
-    "dist": "npm run build:web && electron-builder --win portable"
+    "dist": "npm run build:web && electron-builder --win nsis"
   },
   "dependencies": {
     "lucide-react": "^0.511.0"
@@ -56,14 +56,21 @@
         "to": "native-bridge",
         "filter": [
           "HardwareBridge_v3.exe",
-          "LibreHardwareMonitorLib.dll",
-          "HidSharp.dll"
+          "HardwareBridge_v3.exe.config",
+          "*.dll"
         ]
       },
       {
         "from": "bundled-openrgb",
         "to": "openrgb",
-        "filter": ["**/*"]
+        "filter": [
+          "**/*",
+          "!service_config/**"
+        ]
+      },
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
       }
     ],
     "win": {

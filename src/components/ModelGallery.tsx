@@ -71,13 +71,13 @@ export const ModelGallery: React.FC<ModelGalleryProps> = ({
                 className="mt-auto flex w-full items-center justify-center gap-1.5 rounded-2xl py-2 text-xs font-extrabold transition hover:opacity-90"
                 style={{
                   background:
-                    countUsing === fans.length
+                    fans.length > 0 && countUsing === fans.length
                       ? 'rgba(142, 245, 203, 0.22)'
                       : 'linear-gradient(135deg, var(--accent-pink), var(--accent-lavender))',
-                  color: countUsing === fans.length ? 'var(--accent-mint)' : '#161322',
+                  color: fans.length > 0 && countUsing === fans.length ? 'var(--accent-mint)' : '#161322',
                 }}
               >
-                {countUsing === fans.length ? (
+                {fans.length > 0 && countUsing === fans.length ? (
                   <>
                     <Check className="h-4 w-4" /> Aplicado em todas ({countUsing})
                   </>

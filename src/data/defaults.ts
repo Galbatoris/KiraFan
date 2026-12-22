@@ -355,6 +355,14 @@ function makeProfile(
   };
 }
 
+export const DEFAULT_VOICE_SETTINGS = {
+  enabled: true,
+  volume: 75,
+  mode: 'both' as const,
+  cooldownSec: 45,
+  voiceName: 'auto',
+};
+
 export const DEFAULT_APP_CONFIG: AppConfig = {
   theme: 'midnight-kawaii',
   layoutMode: 'scene',
@@ -383,6 +391,8 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   ],
   avatarPackId: 'kira',
   customMascots: {},
+  voice: { ...DEFAULT_VOICE_SETTINGS },
+  customVoices: {},
   mascotTempSensorId: 'max',
   simulationMode: false,
 };

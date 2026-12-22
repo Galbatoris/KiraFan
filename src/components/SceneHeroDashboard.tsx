@@ -20,7 +20,7 @@ import {
   MascotMood,
   TempSensor,
 } from '../types';
-import { AVATAR_PACKS, getMascotMood } from '../engine/fanEngine';
+import { AVATAR_PACKS, findPreferredSensor, getMascotMood } from '../engine/fanEngine';
 import { FanCard } from './FanCard';
 import { HardwareControlInfo } from '../window';
 
@@ -38,6 +38,9 @@ interface SceneHeroDashboardProps {
   useSimulation: boolean;
   isAdmin: boolean;
   temperature: number;
+  tempSensorId: string;
+  tempSensorLabel: string;
+  onChangeTempSensor: (sensorId: string) => void;
   avatarPackId: AvatarPackId;
   customMascots: CustomMascotImages;
   customMascotBlend: CustomMascotBlendMode;
@@ -99,6 +102,9 @@ export const SceneHeroDashboard: React.FC<SceneHeroDashboardProps> = ({
   useSimulation,
   isAdmin,
   temperature,
+  tempSensorId,
+  tempSensorLabel,
+  onChangeTempSensor,
   avatarPackId,
   customMascots,
   customMascotBlend,
@@ -125,9 +131,9 @@ export const SceneHeroDashboard: React.FC<SceneHeroDashboardProps> = ({
   const avatarSrc = customMascots[activeMood] || toHoloCutoutSrc(moodData.img);
   const backdropSrc = MOOD_BACKDROPS[activeMood];
 
-  const cpuSensor = sensors.find((s) => s.category === 'cpu') || sensors[0];
-  const gpuSensor = sensors.find((s) => s.category === 'gpu') || sensors[1] || cpuSensor;
-  const moboSensor = sensors.find((s) => s.category === 'motherboard' || s.category === 'storage');
+  const cpuSensor = findPreferredSensor(sensors, 'cpu');
+  const gpuSensor = findPreferredSensor(sensors, 'gpu');
+  const moboSensor = findPreferredSensor(sensors, 'motherboard') || findPreferredSensor(sensors, 'storage');
 
   return (
     <div className="mx-auto flex max-w-[1480px] flex-col gap-4">
@@ -180,12 +186,28 @@ export const SceneHeroDashboard: React.FC<SceneHeroDashboardProps> = ({
                 <span className="flex items-center gap-1">
                   <Activity className="h-3 w-3 text-[#8ce8ff]" /> Sensores Ao Vivo
                 </span>
-                <span style={{ color: moodData.accent }}>{Math.round(temperature)}°C</span>
+                <button
+                  onClick={() => onChangeTempSensor('max')}
+                  title="Clique para usar o pico automático entre CPU e GPU"
+                  className="rounded-md px-1.5 py-0.5 transition hover:bg-white/10"
+                  style={{ color: moodData.accent }}
+                >
+                  {tempSensorLabel} · {Math.round(temperature)}°C
+                </button>
               </div>
 
               <div className="space-y-2">
                 {cpuSensor && (
-                  <div className="flex items-center justify-between rounded-xl bg-white/[0.04] px-2.5 py-1.5">
+                  <button
+                    onClick={() => onChangeTempSensor(tempSensorId === 'cpu' ? 'max' : 'cpu')}
+                    title="Clique para travar avatar e ARGB na temperatura da CPU (clique de novo para Máx CPU/GPU)"
+                    className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 transition"
+                    style={{
+                      backgroundColor:
+                        tempSensorId === 'cpu' ? 'rgba(140, 232, 255, 0.14)' : 'rgba(255,255,255,0.04)',
+                      border: `1px solid ${tempSensorId === 'cpu' ? 'rgba(140, 232, 255, 0.45)' : 'transparent'}`,
+                    }}
+                  >
                     <span className="flex items-center gap-1.5 text-xs font-bold text-[#e2e8f0]">
                       <Cpu className="h-3.5 w-3.5 text-[#8ce8ff]" /> CPU
                     </span>
@@ -197,11 +219,20 @@ export const SceneHeroDashboard: React.FC<SceneHeroDashboardProps> = ({
                         {Math.round(cpuSensor.value)}°C
                       </span>
                     </div>
-                  </div>
+                  </button>
                 )}
 
                 {gpuSensor && (
-                  <div className="flex items-center justify-between rounded-xl bg-white/[0.04] px-2.5 py-1.5">
+                  <button
+                    onClick={() => onChangeTempSensor(tempSensorId === 'gpu' ? 'max' : 'gpu')}
+                    title="Clique para travar avatar e ARGB na temperatura da GPU (clique de novo para Máx CPU/GPU)"
+                    className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 transition"
+                    style={{
+                      backgroundColor:
+                        tempSensorId === 'gpu' ? 'rgba(255, 140, 198, 0.14)' : 'rgba(255,255,255,0.04)',
+                      border: `1px solid ${tempSensorId === 'gpu' ? 'rgba(255, 140, 198, 0.45)' : 'transparent'}`,
+                    }}
+                  >
                     <span className="flex items-center gap-1.5 text-xs font-bold text-[#e2e8f0]">
                       <Monitor className="h-3.5 w-3.5 text-[#ff8cc6]" /> GPU
                     </span>
@@ -213,7 +244,7 @@ export const SceneHeroDashboard: React.FC<SceneHeroDashboardProps> = ({
                         {Math.round(gpuSensor.value)}°C
                       </span>
                     </div>
-                  </div>
+                  </button>
                 )}
 
                 {moboSensor && (
@@ -309,8 +340,8 @@ export const SceneHeroDashboard: React.FC<SceneHeroDashboardProps> = ({
             </div>
 
             {/* Speech Bubble */}
-            <div className="w-full max-w-md rounded-2xl border border-white/[0.12] bg-[#19152a]/80 px-4 py-3 text-xs leading-relaxed text-[#f1e9ff] shadow-lg backdrop-blur-md">
-              “{quote}”
+            <div className="flex w-full max-w-md items-center gap-2 rounded-2xl border border-white/[0.12] bg-[#19152a]/80 px-4 py-3 text-xs leading-relaxed text-[#f1e9ff] shadow-lg backdrop-blur-md">
+              <span className="flex-1">“{quote}”</span>
             </div>
 
             {/* 4 Interactive Mood Pills */}
@@ -367,7 +398,7 @@ export const SceneHeroDashboard: React.FC<SceneHeroDashboardProps> = ({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
           {fans.map((fan) => (
             <FanCard
               key={fan.id}

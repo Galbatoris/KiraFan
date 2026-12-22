@@ -6,8 +6,10 @@ using System.Linq;
 using System.Reflection;
 using System.Security.Principal;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Web.Script.Serialization;
+using Microsoft.Win32;
 using LibreHardwareMonitor.Hardware;
 
 namespace KiraFanBridge
@@ -56,6 +58,57 @@ namespace KiraFanBridge
             }
         }
 
+        static string GetPawnIoVersion()
+        {
+            try
+            {
+                using (var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+                using (var key = hklm.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO"))
+                {
+                    var ver = key != null ? key.GetValue("DisplayVersion") as string : null;
+                    if (!string.IsNullOrWhiteSpace(ver)) return ver.Trim();
+                }
+                using (var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+                using (var svc = hklm.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\PawnIO"))
+                {
+                    if (svc != null) return "installed";
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        static void EnsurePawnIoDriverSelected()
+        {
+            try
+            {
+                var lhmAsm = typeof(Computer).Assembly;
+                var hdType = lhmAsm.GetType("LibreHardwareMonitor.KernelDriver.HardwareDriver");
+                var kindEnum = lhmAsm.GetType("LibreHardwareMonitor.KernelDriver.HardwareDriverKind");
+                if (hdType != null && kindEnum != null)
+                {
+                    var kindProp = hdType.GetProperty("Kind", BindingFlags.Public | BindingFlags.Static);
+                    if (kindProp != null && Enum.IsDefined(kindEnum, "PawnIo"))
+                    {
+                        kindProp.SetValue(null, Enum.Parse(kindEnum, "PawnIo"), null);
+                    }
+                }
+            }
+            catch { }
+        }
+
+        static int ExtractTrailingNumber(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return -1;
+            Match m = Regex.Match(text, @"(\d+)\s*$");
+            if (m.Success)
+            {
+                int n;
+                if (int.TryParse(m.Groups[1].Value, out n)) return n;
+            }
+            return -1;
+        }
+
         static void RestoreAllControls()
         {
             lock (LockObj)
@@ -98,13 +151,19 @@ namespace KiraFanBridge
         {
             string category = MapCategory(hw.HardwareType);
 
-            // Map fan RPM sensors on this hardware by index (and fallback by name number)
+            // Map fan RPM sensors on this hardware by index AND fallback by trailing name number
             var fanByIndex = new Dictionary<int, ISensor>();
+            var fanByNumber = new Dictionary<int, ISensor>();
             foreach (ISensor s in hw.Sensors)
             {
                 if (s.SensorType == SensorType.Fan)
                 {
                     fanByIndex[s.Index] = s;
+                    int num = ExtractTrailingNumber(s.Name);
+                    if (num >= 0 && !fanByNumber.ContainsKey(num))
+                    {
+                        fanByNumber[num] = s;
+                    }
                 }
             }
 
@@ -120,10 +179,15 @@ namespace KiraFanBridge
                         ? sensor.Value.Value
                         : 0f;
 
-                    ISensor pairedFan;
+                    ISensor pairedFan = null;
                     string pairedRpmId = null;
                     int pairedRpm = -1;
-                    if (fanByIndex.TryGetValue(sensor.Index, out pairedFan))
+                    if (!fanByIndex.TryGetValue(sensor.Index, out pairedFan))
+                    {
+                        int ctrlNum = ExtractTrailingNumber(sensor.Name);
+                        if (ctrlNum >= 0) fanByNumber.TryGetValue(ctrlNum, out pairedFan);
+                    }
+                    if (pairedFan != null)
                     {
                         pairedRpmId = pairedFan.Identifier.ToString();
                         pairedRpm = (pairedFan.Value.HasValue && !float.IsNaN(pairedFan.Value.Value))
@@ -338,6 +402,8 @@ namespace KiraFanBridge
         {
             Console.OutputEncoding = Encoding.UTF8;
             bool isAdmin = IsAdministrator();
+            string pawnIoVersion = GetPawnIoVersion();
+            bool pawnIoInstalled = !string.IsNullOrEmpty(pawnIoVersion);
             JavaScriptSerializer serializer = new JavaScriptSerializer();
 
             AppDomain.CurrentDomain.ProcessExit += (s, e) =>
@@ -348,6 +414,7 @@ namespace KiraFanBridge
 
             try
             {
+                EnsurePawnIoDriverSelected();
                 // IMPORTANT: IsMemoryEnabled = false so we NEVER touch RAM SMBus/SPD (prevents RGB RAM lockouts!)
                 _computer = new Computer
                 {
@@ -366,6 +433,8 @@ namespace KiraFanBridge
                 {
                     { "type", "error" },
                     { "isAdmin", isAdmin },
+                    { "pawnIoInstalled", pawnIoInstalled },
+                    { "pawnIoVersion", pawnIoVersion },
                     { "message", "Falha ao abrir LibreHardwareMonitor: " + ex.Message }
                 }));
                 return;
@@ -374,7 +443,9 @@ namespace KiraFanBridge
             Console.WriteLine(serializer.Serialize(new Dictionary<string, object>
             {
                 { "type", "ready" },
-                { "isAdmin", isAdmin }
+                { "isAdmin", isAdmin },
+                { "pawnIoInstalled", pawnIoInstalled },
+                { "pawnIoVersion", pawnIoVersion }
             }));
 
             Thread cmdThread = new Thread(CommandLoop) { IsBackground = true };
@@ -404,6 +475,8 @@ namespace KiraFanBridge
                     {
                         { "type", "telemetry" },
                         { "isAdmin", isAdmin },
+                        { "pawnIoInstalled", pawnIoInstalled },
+                        { "pawnIoVersion", pawnIoVersion },
                         { "timestamp", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() },
                         { "temperatures", temps },
                         { "fans", fans },

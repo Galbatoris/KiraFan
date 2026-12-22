@@ -1,19 +1,25 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
+  CheckCircle2,
+  Download,
   ExternalLink,
   Fan,
   Gamepad2,
   Github,
   Info,
+  Power,
   RefreshCw,
   RotateCcw,
+  ShieldCheck,
+  ShieldAlert,
   Sparkles,
   Upload,
   Users,
 } from 'lucide-react';
 import {
   AvatarPackId,
+  BridgeStatus,
   ComputedArgbColors,
   CustomMascotBlendMode,
   CustomMascotImages,
@@ -41,6 +47,8 @@ interface SettingsViewProps {
   fans: FanConfig[];
   sampleArgb: ComputedArgbColors;
   openrgbConnected: boolean;
+  bridgeStatus: BridgeStatus;
+  onNotify: (msg: string) => void;
   onSelectAvatarPack: (packId: AvatarPackId) => void;
   onUpdateCustomMascot: (mood: MascotMood, dataUrl?: string) => void;
   onChangeCustomMascotBlend: (mode: CustomMascotBlendMode) => void;
@@ -49,7 +57,20 @@ interface SettingsViewProps {
   onRestoreNormalArgb: () => void;
 }
 
-const PACK_ORDER: AvatarPackId[] = ['kira', 'capy', 'yumi', 'vexia', 'kageha'];
+const PACK_ORDER: AvatarPackId[] = ['kira', 'capy', 'yumi', 'vexia', 'kageha', 'ren', 'kuro'];
+
+function isVersionNewer(remote: string, current: string): boolean {
+  const a = remote.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const b = current.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i++) {
+    const va = a[i] || 0;
+    const vb = b[i] || 0;
+    if (va > vb) return true;
+    if (va < vb) return false;
+  }
+  return false;
+}
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   initialSubTab = 'avatars',
@@ -59,6 +80,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   fans,
   sampleArgb,
   openrgbConnected,
+  bridgeStatus,
+  onNotify,
   onSelectAvatarPack,
   onUpdateCustomMascot,
   onChangeCustomMascotBlend,
@@ -69,6 +92,54 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [subTab, setSubTab] = useState<SettingsSubTab>(initialSubTab);
   const [uploadTargetMood, setUploadTargetMood] = useState<MascotMood>('normal');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Windows Auto-Start (Task Scheduler elevated) & PawnIO Driver Status
+  const [autoStartEnabled, setAutoStartEnabled] = useState(false);
+  const [autoStartMinimized, setAutoStartMinimized] = useState(true);
+  const [autoStartBusy, setAutoStartBusy] = useState(false);
+  const [pawnIoStatus, setPawnIoStatus] = useState<{ installed: boolean; version: string | null }>({
+    installed: bridgeStatus.pawnIoInstalled ?? true,
+    version: bridgeStatus.pawnIoVersion ?? null,
+  });
+
+  useEffect(() => {
+    if (!window.kirafan) return;
+    window.kirafan.getAutoStart().then((st) => {
+      setAutoStartEnabled(!!st.enabled);
+      setAutoStartMinimized(st.startMinimized !== false);
+    }).catch(() => {});
+    window.kirafan.getPawnIoStatus().then((st) => {
+      setPawnIoStatus(st);
+    }).catch(() => {});
+  }, []);
+
+  const handleToggleAutoStart = async (nextEnabled: boolean, nextMinimized = autoStartMinimized) => {
+    if (!window.kirafan) {
+      onNotify('Disponível apenas no App Desktop Windows.');
+      return;
+    }
+    setAutoStartBusy(true);
+    try {
+      const res = await window.kirafan.setAutoStart(nextEnabled, nextMinimized);
+      if (res.ok) {
+        setAutoStartEnabled(res.enabled);
+        setAutoStartMinimized(res.startMinimized !== false);
+        onNotify(
+          res.enabled
+            ? `✅ KiraFan configurado para iniciar com o Windows${nextMinimized ? ' (minimizado na bandeja)' : ''}!`
+            : 'Início automático com o Windows desativado.'
+        );
+      } else {
+        onNotify(
+          res.requiresAdmin
+            ? '⚠️ Execute o KiraFan como Administrador para configurar o início automático.'
+            : `⚠️ Não foi possível configurar o início automático: ${res.error || 'erro desconhecido'}`
+        );
+      }
+    } finally {
+      setAutoStartBusy(false);
+    }
+  };
 
   // GitHub Release Update Checker
   const [checkingUpdate, setCheckingUpdate] = useState(false);
@@ -101,7 +172,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       }
       const data = await res.json();
       const tag = String(data.tag_name || '').replace(/^v/i, '');
-      if (tag && tag !== APP_VERSION) {
+      if (tag && isVersionNewer(tag, APP_VERSION)) {
         setUpdateMsg(`Nova versão disponível: v${tag}! (Você está na v${APP_VERSION})`);
         setLatestUrl(data.html_url || GITHUB_RELEASES_URL);
       } else {
@@ -136,7 +207,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             { id: 'avatars' as const, label: 'Personagens / Avatares', icon: Users },
             { id: 'models' as const, label: 'Modelos de Fans', icon: Fan },
             { id: 'gamesync' as const, label: 'Game Sync', icon: Gamepad2 },
-            { id: 'about' as const, label: 'Sobre & Atualizações', icon: Info },
+            { id: 'about' as const, label: 'Sistema & Sobre', icon: Info },
           ].map((item) => {
             const Icon = item.icon;
             const active = subTab === item.id;
@@ -182,7 +253,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7">
               {PACK_ORDER.map((pid) => {
                 const p = AVATAR_PACKS[pid];
                 const active = pid === avatarPackId;
@@ -268,7 +339,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               ))}
             </div>
 
-            {/* Custom GIF / Image Background Mode Selector (fixes fake black boxes on GIFs!) */}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--bg-elevated)] px-3 py-2 border border-[var(--border-soft)]">
               <span className="text-[11px] font-bold text-[var(--text-secondary)]">
                 Tratamento de fundo para GIF / imagem própria:
@@ -327,118 +397,246 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         />
       )}
 
-      {/* ============ SUB-TAB 4: ABOUT & GITHUB UPDATES ============ */}
+      {/* ============ SUB-TAB 4: SYSTEM, AUTOSTART, PAWNIO & ABOUT ============ */}
       {subTab === 'about' && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <div className="kawaii-card rounded-3xl p-6 lg:col-span-7">
-            <div className="flex items-center gap-3.5">
-              <div
-                className="flex h-14 w-14 items-center justify-center rounded-2xl shadow-lg"
-                style={{ background: 'linear-gradient(135deg, var(--accent-pink), var(--accent-lavender))' }}
-              >
-                <Fan className="h-8 w-8 text-[#161322] animate-[fan-spin_6s_linear_infinite]" />
-              </div>
-              <div>
-                <div className="font-display flex items-center gap-2 text-xl font-bold text-[var(--text-primary)]">
-                  KiraFan Studio
-                  <span className="rounded-full bg-[var(--accent-pink)]/20 px-2.5 py-0.5 text-xs font-extrabold text-[var(--accent-pink)]">
-                    v{APP_VERSION}
-                  </span>
+        <div className="space-y-4">
+          {/* Top Row: Windows Autostart + PawnIO Kernel Driver */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {/* Start with Windows (Elevated Scheduled Task) */}
+            <div className="kawaii-card rounded-3xl p-5 lg:col-span-6">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h4 className="font-display flex items-center gap-2 text-base font-bold text-[var(--text-primary)]">
+                    <Power className="h-4 w-4 text-[var(--accent-mint)]" />
+                    Iniciar com o Windows
+                  </h4>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    Inicia o KiraFan automaticamente ao ligar o PC com permissão de Administrador (via Agendador de Tarefas, sem pedir confirmação UAC toda vez).
+                  </p>
                 </div>
-                <p className="text-xs text-[var(--text-secondary)]">
-                  Controle de Fans PWM &amp; ARGB com estética Anime / Kawaii para Windows
-                </p>
+
+                <button
+                  disabled={autoStartBusy}
+                  onClick={() => handleToggleAutoStart(!autoStartEnabled, autoStartMinimized)}
+                  className="shrink-0 rounded-2xl px-4 py-2 text-xs font-extrabold transition disabled:opacity-60"
+                  style={{
+                    background: autoStartEnabled
+                      ? 'rgba(142, 245, 203, 0.22)'
+                      : 'linear-gradient(135deg, var(--accent-pink), var(--accent-lavender))',
+                    color: autoStartEnabled ? 'var(--accent-mint)' : '#161322',
+                    border: autoStartEnabled ? '1px solid rgba(142, 245, 203, 0.5)' : 'none',
+                  }}
+                >
+                  {autoStartBusy ? 'Aplicando...' : autoStartEnabled ? '✓ Ativado' : 'Ativar'}
+                </button>
               </div>
+
+              <label className="mt-4 flex cursor-pointer items-center justify-between rounded-2xl bg-[var(--bg-elevated)] px-3.5 py-2.5 border border-[var(--border-soft)]">
+                <div>
+                  <div className="text-xs font-bold text-[var(--text-primary)]">
+                    Iniciar minimizado na bandeja do sistema
+                  </div>
+                  <div className="text-[10.5px] text-[var(--text-muted)]">
+                    Mantém as curvas de fan e temperaturas rodando em segundo plano sem abrir a janela na cara.
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={autoStartMinimized}
+                  disabled={autoStartBusy}
+                  onChange={(e) => {
+                    const nextMin = e.target.checked;
+                    setAutoStartMinimized(nextMin);
+                    if (autoStartEnabled) {
+                      handleToggleAutoStart(true, nextMin);
+                    }
+                  }}
+                  className="h-4 w-4 accent-[var(--accent-pink)]"
+                />
+              </label>
             </div>
 
-            <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <div className="rounded-2xl bg-[var(--bg-elevated)] p-3.5 border border-[var(--border-soft)]">
-                <div className="text-[10px] font-bold uppercase text-[var(--text-muted)]">
-                  Motor de Hardware &amp; Sensores
+            {/* PawnIO Hardware Driver Card */}
+            <div className="kawaii-card rounded-3xl p-5 lg:col-span-6">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h4 className="font-display flex items-center gap-2 text-base font-bold text-[var(--text-primary)]">
+                    {pawnIoStatus.installed ? (
+                      <ShieldCheck className="h-4 w-4 text-[var(--accent-mint)]" />
+                    ) : (
+                      <ShieldAlert className="h-4 w-4 text-[var(--accent-peach)]" />
+                    )}
+                    Driver de Hardware (PawnIO)
+                  </h4>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    O KiraFan v{APP_VERSION} usa <strong>LibreHardwareMonitor 0.9.6 + PawnIO</strong> — driver assinado WHQL pela Microsoft que funciona junto com <strong>Windows Defender</strong> e <strong>Riot Vanguard</strong> (sem usar o antigo WinRing0).
+                  </p>
                 </div>
-                <div className="mt-1 text-xs font-extrabold text-[var(--text-primary)]">
-                  LibreHardwareMonitorLib (C# Bridge v3)
-                </div>
-                <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                  Leitura real de CPU, GPU, Placa-Mãe e controle PWM com restauração automática para BIOS.
-                </div>
+
+                <span
+                  className="shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-extrabold"
+                  style={{
+                    backgroundColor: pawnIoStatus.installed
+                      ? 'rgba(142, 245, 203, 0.2)'
+                      : 'rgba(255, 182, 148, 0.2)',
+                    color: pawnIoStatus.installed ? 'var(--accent-mint)' : 'var(--accent-peach)',
+                  }}
+                >
+                  {pawnIoStatus.installed ? (
+                    <>
+                      <CheckCircle2 className="h-3 w-3" />
+                      {pawnIoStatus.version && pawnIoStatus.version !== 'installed'
+                        ? `v${pawnIoStatus.version}`
+                        : 'Instalado'}
+                    </>
+                  ) : (
+                    'Não instalado'
+                  )}
+                </span>
               </div>
 
-              <div className="rounded-2xl bg-[var(--bg-elevated)] p-3.5 border border-[var(--border-soft)]">
-                <div className="text-[10px] font-bold uppercase text-[var(--text-muted)]">
-                  Motor ARGB Integrado
-                </div>
-                <div className="mt-1 text-xs font-extrabold text-[var(--text-primary)]">
-                  OpenRGB SDK Integrado (GPLv2)
-                </div>
-                <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                  Controle nativo de placa-mãe, fans ARGB, RAM e periféricos sem pisca-pisca.
-                </div>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => window.kirafan?.openPawnIoDownload() || openUrl('https://pawnio.eu/')}
+                  className="flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-extrabold text-[#161322] transition hover:opacity-90"
+                  style={{
+                    background: 'linear-gradient(135deg, var(--accent-cyan), var(--accent-mint))',
+                  }}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  {pawnIoStatus.installed ? 'Atualizar PawnIO' : 'Baixar Instalador Oficial PawnIO'}
+                </button>
+                <button
+                  onClick={async () => {
+                    const st = await window.kirafan?.getPawnIoStatus();
+                    if (st) {
+                      setPawnIoStatus(st);
+                      onNotify(
+                        st.installed
+                          ? `✅ PawnIO detectado (${st.version || 'ativo'})!`
+                          : '⚠️ PawnIO ainda não detectado. Instale e reinicie o KiraFan.'
+                      );
+                    }
+                  }}
+                  className="flex items-center gap-1 rounded-2xl bg-[var(--bg-elevated)] px-3 py-2 text-xs font-bold text-[var(--text-secondary)] border border-[var(--border-soft)] hover:text-[var(--text-primary)]"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" /> Verificar novamente
+                </button>
               </div>
-            </div>
-
-            <div className="mt-5 flex flex-wrap gap-2.5">
-              <button
-                onClick={() => openUrl(GITHUB_REPO_URL)}
-                className="flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-extrabold text-[#161322] shadow-md transition hover:opacity-90"
-                style={{ background: 'linear-gradient(135deg, var(--accent-pink), var(--accent-lavender))' }}
-              >
-                <Github className="h-4 w-4" />
-                Abrir Repositório no GitHub
-                <ExternalLink className="h-3.5 w-3.5" />
-              </button>
-
-              <button
-                onClick={() => openUrl(GITHUB_RELEASES_URL)}
-                className="flex items-center gap-2 rounded-2xl bg-[var(--bg-elevated)] px-4 py-2.5 text-xs font-extrabold text-[var(--accent-cyan)] border border-[var(--accent-cyan)]/40 hover:opacity-90"
-              >
-                Ver Downloads / Releases
-                <ExternalLink className="h-3.5 w-3.5" />
-              </button>
             </div>
           </div>
 
-          {/* Right: Live Update Checker Card */}
-          <div className="kawaii-card flex flex-col justify-between rounded-3xl p-6 lg:col-span-5">
-            <div>
-              <h4 className="font-display mb-2 flex items-center gap-2 text-base font-bold text-[var(--text-primary)]">
-                <RefreshCw className="h-4 w-4 text-[var(--accent-cyan)]" />
-                Atualizações via GitHub
-              </h4>
-              <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                Verifique diretamente no repositório oficial do GitHub se há uma nova versão do{' '}
-                <strong>KiraFan</strong> disponível para download (novos modelos de fans, novos avatares e o futuro{' '}
-                <strong>Modo Holograma Central</strong>!).
-              </p>
-
-              <div className="mt-3 rounded-2xl bg-[var(--bg-elevated)] px-3 py-2 text-[11px] font-mono-num text-[var(--text-muted)] truncate">
-                {GITHUB_REPO_URL}
+          {/* Bottom Row: About KiraFan + GitHub Update Checker */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="kawaii-card rounded-3xl p-6 lg:col-span-7">
+              <div className="flex items-center gap-3.5">
+                <div
+                  className="flex h-14 w-14 items-center justify-center rounded-2xl shadow-lg"
+                  style={{ background: 'linear-gradient(135deg, var(--accent-pink), var(--accent-lavender))' }}
+                >
+                  <Fan className="h-8 w-8 text-[#161322] animate-[fan-spin_6s_linear_infinite]" />
+                </div>
+                <div>
+                  <div className="font-display flex items-center gap-2 text-xl font-bold text-[var(--text-primary)]">
+                    KiraFan Studio
+                    <span className="rounded-full bg-[var(--accent-pink)]/20 px-2.5 py-0.5 text-xs font-extrabold text-[var(--accent-pink)]">
+                      v{APP_VERSION}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Controle de Fans PWM &amp; ARGB com estética Anime / Kawaii para Windows
+                  </p>
+                </div>
               </div>
 
-              {updateMsg && (
-                <div className="mt-3 rounded-2xl bg-[var(--accent-cyan)]/15 px-3.5 py-2.5 text-xs font-bold text-[var(--accent-cyan)] border border-[var(--accent-cyan)]/35">
-                  <div>{updateMsg}</div>
-                  {latestUrl && (
-                    <button
-                      onClick={() => openUrl(latestUrl)}
-                      className="mt-2 inline-flex items-center gap-1 rounded-xl bg-[var(--accent-cyan)] px-3 py-1 text-[11px] font-extrabold text-[#161322]"
-                    >
-                      Baixar Atualização <ExternalLink className="h-3 w-3" />
-                    </button>
-                  )}
+              <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="rounded-2xl bg-[var(--bg-elevated)] p-3.5 border border-[var(--border-soft)]">
+                  <div className="text-[10px] font-bold uppercase text-[var(--text-muted)]">
+                    Motor de Hardware &amp; Sensores
+                  </div>
+                  <div className="mt-1 text-xs font-extrabold text-[var(--text-primary)]">
+                    LibreHardwareMonitor 0.9.6 + PawnIO
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                    Leitura real de CPU, GPU, Placa-Mãe e controle PWM com restauração automática para BIOS ao sair.
+                  </div>
                 </div>
-              )}
+
+                <div className="rounded-2xl bg-[var(--bg-elevated)] p-3.5 border border-[var(--border-soft)]">
+                  <div className="text-[10px] font-bold uppercase text-[var(--text-muted)]">
+                    Motor ARGB Integrado
+                  </div>
+                  <div className="mt-1 text-xs font-extrabold text-[var(--text-primary)]">
+                    OpenRGB SDK Integrado (GPLv2)
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                    Controle nativo de placa-mãe, fans ARGB, RAM e periféricos com fila segura sem pisca-pisca.
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-5 flex flex-wrap gap-2.5">
+                <button
+                  onClick={() => openUrl(GITHUB_REPO_URL)}
+                  className="flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-extrabold text-[#161322] shadow-md transition hover:opacity-90"
+                  style={{ background: 'linear-gradient(135deg, var(--accent-pink), var(--accent-lavender))' }}
+                >
+                  <Github className="h-4 w-4" />
+                  Abrir Repositório no GitHub
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </button>
+
+                <button
+                  onClick={() => openUrl(GITHUB_RELEASES_URL)}
+                  className="flex items-center gap-2 rounded-2xl bg-[var(--bg-elevated)] px-4 py-2.5 text-xs font-extrabold text-[var(--accent-cyan)] border border-[var(--accent-cyan)]/40 hover:opacity-90"
+                >
+                  Ver Downloads / Releases
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
 
-            <button
-              onClick={handleCheckUpdates}
-              disabled={checkingUpdate}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl py-2.5 text-xs font-extrabold text-[#161322] transition hover:opacity-90"
-              style={{ background: 'linear-gradient(135deg, var(--accent-cyan), var(--accent-mint))' }}
-            >
-              <RefreshCw className={`h-4 w-4 ${checkingUpdate ? 'animate-spin' : ''}`} />
-              {checkingUpdate ? 'Verificando no GitHub...' : 'Verificar Atualizações Agora'}
-            </button>
+            {/* Right: Live Update Checker Card */}
+            <div className="kawaii-card flex flex-col justify-between rounded-3xl p-6 lg:col-span-5">
+              <div>
+                <h4 className="font-display mb-2 flex items-center gap-2 text-base font-bold text-[var(--text-primary)]">
+                  <RefreshCw className="h-4 w-4 text-[var(--accent-cyan)]" />
+                  Atualizações via GitHub
+                </h4>
+                <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                  Verifique diretamente no repositório oficial do GitHub se há uma nova versão do{' '}
+                  <strong>KiraFan</strong> disponível para download (novos modelos de fans, novos avatares e melhorias de hardware).
+                </p>
+
+                <div className="mt-3 rounded-2xl bg-[var(--bg-elevated)] px-3 py-2 text-[11px] font-mono-num text-[var(--text-muted)] truncate">
+                  {GITHUB_REPO_URL}
+                </div>
+
+                {updateMsg && (
+                  <div className="mt-3 rounded-2xl bg-[var(--accent-cyan)]/15 px-3.5 py-2.5 text-xs font-bold text-[var(--accent-cyan)] border border-[var(--accent-cyan)]/35">
+                    <div>{updateMsg}</div>
+                    {latestUrl && (
+                      <button
+                        onClick={() => openUrl(latestUrl)}
+                        className="mt-2 inline-flex items-center gap-1 rounded-xl bg-[var(--accent-cyan)] px-3 py-1 text-[11px] font-extrabold text-[#161322]"
+                      >
+                        Baixar Atualização <ExternalLink className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <button
+                onClick={handleCheckUpdates}
+                disabled={checkingUpdate}
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl py-2.5 text-xs font-extrabold text-[#161322] transition hover:opacity-90"
+                style={{ background: 'linear-gradient(135deg, var(--accent-cyan), var(--accent-mint))' }}
+              >
+                <RefreshCw className={`h-4 w-4 ${checkingUpdate ? 'animate-spin' : ''}`} />
+                {checkingUpdate ? 'Verificando no GitHub...' : 'Verificar Atualizações Agora'}
+              </button>
+            </div>
           </div>
         </div>
       )}

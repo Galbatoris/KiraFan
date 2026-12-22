@@ -39,8 +39,12 @@ import {
   clamp,
   computeArgbColors,
   evaluateCurve,
+  findPreferredSensor,
+  getMascotMood,
+  getTempReactiveBand,
   hexToRgb,
   scaleBrightness,
+  TEMP_REACTIVE_BANDS,
 } from './engine/fanEngine';
 import { MascotWidget } from './components/MascotWidget';
 import { SensorsSidebar } from './components/SensorsSidebar';
@@ -66,11 +70,25 @@ function getFriendlyHardwareFanName(ctrl: HardwareControlInfo): string {
   return `Fan Placa-Mãe #${idx + 1} (${ctrl.name})`;
 }
 
+function normalizeMascotSensorId(id?: string): string {
+  if (!id || id === 'max' || id === 'cpu' || id === 'gpu') return id || 'max';
+  // Reset stale motherboard/LPC SuperIO pin selections back to 'max' (CPU/GPU peak)
+  if (/\/lpc\/|nct|it8|motherboard|mainboard|temperature/i.test(id)) return 'max';
+  return id;
+}
+
 export default function App() {
   const [config, setConfig] = useState<AppConfig>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) return { ...DEFAULT_APP_CONFIG, ...JSON.parse(saved) };
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return {
+          ...DEFAULT_APP_CONFIG,
+          ...parsed,
+          mascotTempSensorId: normalizeMascotSensorId(parsed.mascotTempSensorId),
+        };
+      }
     } catch {}
     return DEFAULT_APP_CONFIG;
   });
@@ -109,6 +127,7 @@ export default function App() {
   const [gameOverrideHex, setGameOverrideHex] = useState<string | null>(null);
 
   const [toast, setToast] = useState<string | null>(null);
+  const configLoadedRef = useRef<boolean>(false);
   const hysteresisMemRef = useRef<Record<string, number>>({});
   const lastSentPwmRef = useRef<Record<string, number>>({});
   const runtimesRef = useRef<Record<string, FanRuntime>>({});
@@ -187,12 +206,24 @@ export default function App() {
 
   // Subscribe to Electron Hardware Bridge & OpenRGB
   useEffect(() => {
-    if (!window.kirafan) return;
-    window.kirafan.loadConfig().then((loaded) => {
-      if (loaded && loaded.profiles && loaded.profiles.length > 0) {
-        setConfig((prev) => ({ ...prev, ...loaded }));
-      }
-    });
+    if (!window.kirafan) {
+      configLoadedRef.current = true;
+      return;
+    }
+    window.kirafan
+      .loadConfig()
+      .then((loaded) => {
+        if (loaded && loaded.profiles && loaded.profiles.length > 0) {
+          setConfig((prev) => ({
+            ...prev,
+            ...loaded,
+            mascotTempSensorId: normalizeMascotSensorId(loaded.mascotTempSensorId),
+          }));
+        }
+      })
+      .finally(() => {
+        configLoadedRef.current = true;
+      });
     window.kirafan.getBridgeStatus().then((st) => setBridgeStatus(st));
     window.kirafan.openrgbStatus().then((st) => {
       setOpenrgbConnected(st.connected);
@@ -223,12 +254,29 @@ export default function App() {
 
       if (validTemps.length > 0 || (tel.controls && tel.controls.length > 0)) {
         setHasRealTelemetry(true);
-        setBridgeStatus((prev) => ({ ...prev, running: true, isAdmin: tel.isAdmin }));
+        setBridgeStatus((prev) => ({
+          ...prev,
+          running: true,
+          isAdmin: tel.isAdmin,
+          pawnIoInstalled:
+            typeof tel.pawnIoInstalled === 'boolean' ? tel.pawnIoInstalled : prev.pawnIoInstalled,
+          pawnIoVersion: tel.pawnIoVersion !== undefined ? tel.pawnIoVersion : prev.pawnIoVersion,
+        }));
 
         if (validTemps.length > 0) {
+          // Prioritize keeping CPU, GPU, Motherboard & Storage sensors even on high-core CPUs (18+ core temps)
+          const prioritized = [
+            ...validTemps.filter((t) => t.category === 'cpu').slice(0, 4),
+            ...validTemps.filter((t) => t.category === 'gpu').slice(0, 4),
+            ...validTemps.filter((t) => t.category === 'motherboard').slice(0, 8),
+            ...validTemps.filter((t) => t.category === 'storage').slice(0, 4),
+            ...validTemps
+              .filter((t) => !['cpu', 'gpu', 'motherboard', 'storage'].includes(t.category))
+              .slice(0, 4),
+          ];
           setRealSensors((prev) => {
             const prevMap = new Map(prev.map((s) => [s.id, s]));
-            return validTemps.slice(0, 18).map((t) => {
+            return prioritized.map((t) => {
               const old = prevMap.get(t.id);
               const hist = old ? [...old.history.slice(-23), t.value] : [t.value, t.value];
               return {
@@ -268,12 +316,16 @@ export default function App() {
     };
   }, []);
 
-  // Persist config
+  // Debounced config persistence (never overwrites disk config before initial load finishes)
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
-    } catch {}
-    window.kirafan?.saveConfig(config);
+    if (!configLoadedRef.current) return;
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+      } catch {}
+      window.kirafan?.saveConfig(config);
+    }, 350);
+    return () => window.clearTimeout(timer);
   }, [config]);
 
   useEffect(() => {
@@ -416,27 +468,51 @@ export default function App() {
       setRuntimes(nextRuntimes);
 
       if (window.kirafan && activeSensors.length > 0) {
-        const cpuS = activeSensors.find((s) => s.category === 'cpu') || activeSensors[0];
-        const gpuS = activeSensors.find((s) => s.category === 'gpu') || activeSensors[1] || cpuS;
-        window.kirafan.updateTrayInfo({ cpuTemp: cpuS.value, gpuTemp: gpuS.value });
+        const cpuS = findPreferredSensor(activeSensors, 'cpu');
+        const gpuS = findPreferredSensor(activeSensors, 'gpu');
+        window.kirafan.updateTrayInfo({
+          cpuTemp: cpuS?.value,
+          gpuTemp: gpuS?.value,
+        });
       }
     }, 700);
 
     return () => clearInterval(id);
   }, [activeProfile, activeSensors, identifyingIds, useSimulation, realFanRpms, hardwareControls, realHardwareFans]);
 
-  // Mascot temperature calculation
+  // Mascot & Temp-Reactive ARGB temperature calculation (defaults to CPU/GPU peak)
   const { mascotTemp, mascotSensorName } = useMemo(() => {
     if (activeSensors.length === 0) return { mascotTemp: 45, mascotSensorName: 'CPU' };
-    if (config.mascotTempSensorId === 'max') {
-      const cpuGpu = activeSensors.filter((s) => s.category === 'cpu' || s.category === 'gpu');
+    const cpuSensor = findPreferredSensor(activeSensors, 'cpu');
+    const gpuSensor = findPreferredSensor(activeSensors, 'gpu');
+    const sensorPref = config.mascotTempSensorId || 'max';
+
+    if (sensorPref === 'cpu' && cpuSensor) {
+      return { mascotTemp: cpuSensor.value, mascotSensorName: 'CPU' };
+    }
+    if (sensorPref === 'gpu' && gpuSensor) {
+      return { mascotTemp: gpuSensor.value, mascotSensorName: 'GPU' };
+    }
+    if (sensorPref === 'max') {
+      const cpuGpu = [cpuSensor, gpuSensor].filter((s): s is TempSensor => !!s);
       const pool = cpuGpu.length > 0 ? cpuGpu : activeSensors;
       const hottest = pool.reduce((a, b) => (b.value > a.value ? b : a), pool[0]);
       const shortName = hottest.category === 'cpu' ? 'CPU' : hottest.category === 'gpu' ? 'GPU' : hottest.name;
-      return { mascotTemp: hottest.value, mascotSensorName: shortName };
+      return { mascotTemp: hottest.value, mascotSensorName: `Máx (${shortName})` };
     }
-    const found = activeSensors.find((s) => s.id === config.mascotTempSensorId) || activeSensors[0];
-    return { mascotTemp: found.value, mascotSensorName: found.name };
+    const found = activeSensors.find((s) => s.id === sensorPref);
+    if (found) {
+      return { mascotTemp: found.value, mascotSensorName: found.name };
+    }
+    const fallbackPool = [cpuSensor, gpuSensor].filter((s): s is TempSensor => !!s);
+    const hottest =
+      fallbackPool.length > 0
+        ? fallbackPool.reduce((a, b) => (b.value > a.value ? b : a), fallbackPool[0])
+        : activeSensors[0];
+    return {
+      mascotTemp: hottest.value,
+      mascotSensorName: hottest.category === 'cpu' ? 'CPU' : hottest.category === 'gpu' ? 'GPU' : hottest.name,
+    };
   }, [activeSensors, config.mascotTempSensorId]);
 
   // UI-ONLY visual ARGB preview animation (NEVER floods OpenRGB hardware!)
@@ -477,21 +553,27 @@ export default function App() {
   );
 
   // Safe, Hardware-Native OpenRGB Effect Apply (Static, Dual-Split, Breathing, Rainbow, Aurora/Water, Temp-Reactive!)
-  const applyArgbToOpenRgbHardware = async (customZoneColors?: Record<string, string>) => {
+  const applyArgbToOpenRgbHardware = async (options?: {
+    customZoneColors?: Record<string, string>;
+    silent?: boolean;
+    bandOverride?: MascotMood;
+    customToast?: string;
+  }) => {
     if (!openrgbConnected || !window.kirafan || openrgbDevices.length === 0) return;
-    const zMap = customZoneColors || zoneColors;
+    const zMap = options?.customZoneColors || zoneColors;
     const g = activeProfile.globalArgb;
     const brightness = g.enabled ? g.brightness : 0;
 
-    // For temp-reactive, compute the exact temperature-mapped color right now!
-    const computedNow = computeArgbColors(g, animTime, mascotTemp, 0);
+    // For temp-reactive, map directly to the exact vivid temperature band color scaled by brightness!
+    const bandMood = options?.bandOverride || getMascotMood(mascotTemp);
+    const bandColors = TEMP_REACTIVE_BANDS[bandMood];
     const primaryRgb =
       g.effect === 'temp-reactive'
-        ? computedNow.hubRgb
+        ? scaleBrightness(bandColors.hubRgb, brightness)
         : scaleBrightness(hexToRgb(g.primaryColor), brightness);
     const secondaryRgb =
       g.effect === 'temp-reactive'
-        ? computedNow.edgeRgb
+        ? scaleBrightness(bandColors.edgeRgb, brightness)
         : scaleBrightness(hexToRgb(g.secondaryColor), brightness);
 
     let appliedCount = 0;
@@ -510,33 +592,81 @@ export default function App() {
         });
       }
 
-      await window.kirafan.openrgbApplySmartEffect(
-        dev.id,
-        g.effect,
-        primaryRgb,
-        secondaryRgb,
-        zoneRgbMap,
-        g.speed
-      );
-      appliedCount++;
+      try {
+        await window.kirafan.openrgbApplySmartEffect(
+          dev.id,
+          g.effect,
+          primaryRgb,
+          secondaryRgb,
+          zoneRgbMap,
+          g.speed
+        );
+        appliedCount++;
+      } catch {
+        // Ignore single-device disconnect mid-loop
+      }
     }
 
-    showToast(`Efeito "${g.effect}" aplicado no hardware (${appliedCount} controlador(es))! ✨`);
+    if (options?.customToast) {
+      showToast(options.customToast);
+    } else if (!options?.silent) {
+      if (g.effect === 'temp-reactive') {
+        showToast(
+          `🌡️ Reativo à Temp aplicado: ${bandColors.label} (${Math.round(mascotTemp)}°C) em ${appliedCount} controlador(es)!`
+        );
+      } else {
+        showToast(`Efeito "${g.effect}" aplicado no hardware (${appliedCount} controlador(es))! ✨`);
+      }
+    }
   };
 
   // Zero-flicker Temperature-Band auto-sync when effect === 'temp-reactive'
-  const lastTempBandRef = useRef<string>('');
+  const lastTempBandRef = useRef<MascotMood | null>(null);
+  const lastTempSyncKeyRef = useRef<string>('');
   useEffect(() => {
-    if (!openrgbConnected || activeProfile.globalArgb.effect !== 'temp-reactive' || gameOverrideHex !== null) {
-      lastTempBandRef.current = '';
+    if (
+      !openrgbConnected ||
+      openrgbDevices.length === 0 ||
+      activeProfile.globalArgb.effect !== 'temp-reactive' ||
+      gameOverrideHex !== null
+    ) {
+      lastTempBandRef.current = null;
+      lastTempSyncKeyRef.current = '';
       return;
     }
-    const band = mascotTemp < 45 ? 'cold' : mascotTemp < 64 ? 'normal' : mascotTemp < 78 ? 'gaming' : 'hot';
-    if (band !== lastTempBandRef.current) {
-      lastTempBandRef.current = band;
-      applyArgbToOpenRgbHardware();
+
+    const nextBand = getTempReactiveBand(mascotTemp, lastTempBandRef.current);
+    const enabledSig = openrgbDevices
+      .map((d) => {
+        const isRam = d.type === 'DRAM' || /ram|dram|ddr|vengeance|trident|fury|xpg|t-force/i.test(d.name);
+        return `${d.id}:${(enabledOpenRgbDeviceIds[d.id] ?? !isRam) ? 1 : 0}`;
+      })
+      .join(',');
+
+    const syncKey = `${nextBand}|${activeProfile.globalArgb.enabled ? 1 : 0}|${activeProfile.globalArgb.brightness}|${enabledSig}`;
+    if (syncKey !== lastTempSyncKeyRef.current) {
+      const bandChanged = lastTempBandRef.current !== null && lastTempBandRef.current !== nextBand;
+      lastTempBandRef.current = nextBand;
+      lastTempSyncKeyRef.current = syncKey;
+      const bandInfo = TEMP_REACTIVE_BANDS[nextBand];
+      applyArgbToOpenRgbHardware({
+        bandOverride: nextBand,
+        silent: !bandChanged,
+        customToast: bandChanged
+          ? `🌡️ ARGB atualizado: ${bandInfo.label} (${Math.round(mascotTemp)}°C)`
+          : undefined,
+      });
     }
-  }, [openrgbConnected, activeProfile.globalArgb.effect, mascotTemp, gameOverrideHex]);
+  }, [
+    openrgbConnected,
+    openrgbDevices,
+    enabledOpenRgbDeviceIds,
+    activeProfile.globalArgb.effect,
+    activeProfile.globalArgb.enabled,
+    activeProfile.globalArgb.brightness,
+    mascotTemp,
+    gameOverrideHex,
+  ]);
 
   // Safe Game Sync single-shot state color trigger (NEVER floods SMBus!)
   const pushGameColorToOpenRgb = (hex: string) => {
@@ -622,6 +752,26 @@ export default function App() {
     updateActiveProfile((p) => ({ ...p, globalArgb }));
   };
 
+  const handleSyncAllFansToGlobal = () => {
+    setFocusedArgbFanId(null);
+    if (!useSimulation) {
+      const nextPrefs = { ...(config.hardwareFanPrefs || {}) };
+      realHardwareFans.forEach((f) => {
+        nextPrefs[f.id] = { ...(nextPrefs[f.id] || {}), useGlobalArgb: true };
+      });
+      setConfig((prev) => ({ ...prev, hardwareFanPrefs: nextPrefs }));
+    } else {
+      updateActiveProfile((p) => ({
+        ...p,
+        fans: p.fans.map((f) => ({ ...f, useGlobalArgb: true })),
+      }));
+    }
+  };
+
+  const handleChangeMascotTempSensor = (sensorId: string) => {
+    setConfig((prev) => ({ ...prev, mascotTempSensorId: sensorId }));
+  };
+
   const handleApplyModelToAll = (model: FanModelId) => {
     const info = FAN_MODEL_CATALOG[model];
     if (!useSimulation) {
@@ -704,6 +854,7 @@ export default function App() {
   };
 
   const handleResetBiosAll = () => {
+    lastSentPwmRef.current = {};
     window.kirafan?.resetAllFans();
     const nextPrefs = { ...(config.hardwareFanPrefs || {}) };
     realHardwareFans.forEach((f) => {
@@ -903,6 +1054,28 @@ export default function App() {
         </div>
       )}
 
+      {/* ============ PAWNIO KERNEL DRIVER NOTICE ============ */}
+      {isElectron &&
+        bridgeStatus.running &&
+        bridgeStatus.isAdmin &&
+        bridgeStatus.pawnIoInstalled === false &&
+        !useSimulation && (
+          <div className="flex items-center justify-between gap-3 bg-[var(--accent-cyan)]/14 px-5 py-1.5 text-xs border-b border-[var(--accent-cyan)]/30">
+            <div className="flex items-center gap-2 font-bold text-[var(--accent-cyan)]">
+              <ShieldAlert className="h-4 w-4 shrink-0" />
+              <span>
+                Driver <strong>PawnIO</strong> não instalado — instale o driver assinado oficial (aceito pelo Windows Defender e Vanguard) para liberar sensores da CPU e fans da placa-mãe!
+              </span>
+            </div>
+            <button
+              onClick={() => window.kirafan?.openPawnIoDownload()}
+              className="shrink-0 rounded-xl bg-[var(--accent-cyan)] px-3 py-1 text-xs font-extrabold text-[#161322] hover:opacity-90"
+            >
+              Baixar PawnIO Oficial 🛡️
+            </button>
+          </div>
+        )}
+
       {/* ============ MAIN WORKSPACE ============ */}
       <main className="flex-1 overflow-y-auto px-5 py-4">
         {isSceneActive && (
@@ -920,6 +1093,9 @@ export default function App() {
             useSimulation={useSimulation}
             isAdmin={bridgeStatus.isAdmin}
             temperature={mascotTemp}
+            tempSensorId={config.mascotTempSensorId || 'max'}
+            tempSensorLabel={mascotSensorName}
+            onChangeTempSensor={handleChangeMascotTempSensor}
             avatarPackId={config.avatarPackId || 'kira'}
             customMascots={config.customMascots}
             customMascotBlend={config.customMascotBlend || 'remove-black'}
@@ -1083,8 +1259,13 @@ export default function App() {
             computedFanArgb={computedFanArgb}
             focusedFanId={focusedArgbFanId}
             onSelectFocusFan={setFocusedArgbFanId}
+            onSyncAllFansToGlobal={handleSyncAllFansToGlobal}
             onUpdateGlobalArgb={handleUpdateGlobalArgb}
             onUpdateFan={handleUpdateFan}
+            mascotTemp={mascotTemp}
+            mascotSensorName={mascotSensorName}
+            mascotTempSensorId={config.mascotTempSensorId || 'max'}
+            onChangeTempSensor={handleChangeMascotTempSensor}
             openrgbConnected={openrgbConnected}
             openrgbDevices={openrgbDevices}
             openrgbError={openrgbError}
@@ -1120,6 +1301,8 @@ export default function App() {
             fans={visibleFans}
             sampleArgb={sampleArgb}
             openrgbConnected={openrgbConnected}
+            bridgeStatus={bridgeStatus}
+            onNotify={showToast}
             onSelectAvatarPack={(packId) => {
               setConfig((prev) => ({ ...prev, avatarPackId: packId }));
               showToast('Personagem atualizado! ✨');

@@ -123,6 +123,7 @@ class LoLLiveWatcher extends EventEmitter {
         celebration,
       };
 
+      this.lastStateKey = 'in-match';
       this.emit('update', state);
     } catch {
       if (this.lastStateKey !== 'offline') {

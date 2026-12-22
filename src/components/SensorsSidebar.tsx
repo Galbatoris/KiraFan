@@ -140,7 +140,7 @@ export const SensorsSidebar: React.FC<SensorsSidebarProps> = ({
       {showExtra && extraSensors.length > 0 && (
         <div className="mt-2.5 space-y-1.5 border-t border-[var(--border-soft)] pt-2.5 max-h-44 overflow-y-auto pr-1">
           <div className="text-[10px] text-[var(--text-muted)] mb-1">
-            Sensores internos da placa-mãe (chip SuperIO / Nuvoton):
+            Sensores internos da placa-mãe (SuperIO / Placa-Mãe):
           </div>
           {extraSensors.map((s) => {
             const color = getTempColor(s.value);

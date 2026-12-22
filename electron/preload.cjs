@@ -7,6 +7,11 @@ contextBridge.exposeInMainWorld('kirafan', {
   close: () => ipcRenderer.invoke('window:close'),
   minimizeToTray: () => ipcRenderer.invoke('window:tray'),
   relaunchAdmin: () => ipcRenderer.invoke('app:relaunch-admin'),
+  getAutoStart: () => ipcRenderer.invoke('app:autostart-get'),
+  setAutoStart: (enabled, startMinimized = true) =>
+    ipcRenderer.invoke('app:autostart-set', { enabled, startMinimized }),
+  getPawnIoStatus: () => ipcRenderer.invoke('app:pawnio-status'),
+  openPawnIoDownload: () => ipcRenderer.invoke('app:pawnio-download'),
   openExternalUrl: (url) => ipcRenderer.invoke('app:open-external', url),
 
   // Hardware Bridge (LibreHardwareMonitor)
