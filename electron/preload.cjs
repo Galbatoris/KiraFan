@@ -13,6 +13,14 @@ contextBridge.exposeInMainWorld('kirafan', {
   getPawnIoStatus: () => ipcRenderer.invoke('app:pawnio-status'),
   installPawnIo: () => ipcRenderer.invoke('app:pawnio-install'),
   openPawnIoDownload: () => ipcRenderer.invoke('app:pawnio-download'),
+  getUpdateState: () => ipcRenderer.invoke('update:get-state'),
+  checkForUpdates: () => ipcRenderer.invoke('update:check'),
+  downloadAndInstallUpdate: () => ipcRenderer.invoke('update:install'),
+  onUpdateStatus: (cb) => {
+    const handler = (_e, data) => cb(data);
+    ipcRenderer.on('update:status', handler);
+    return () => ipcRenderer.removeListener('update:status', handler);
+  },
   openExternalUrl: (url) => ipcRenderer.invoke('app:open-external', url),
 
   // Hardware Bridge (LibreHardwareMonitor)

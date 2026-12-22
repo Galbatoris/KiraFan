@@ -36,6 +36,7 @@ import {
 } from '../config/repo';
 import { ModelGallery } from './ModelGallery';
 import { GameSyncStudio } from './GameSyncStudio';
+import { UpdateStatusPayload } from '../window';
 
 export type SettingsSubTab = 'avatars' | 'models' | 'gamesync' | 'about';
 
@@ -48,6 +49,7 @@ interface SettingsViewProps {
   sampleArgb: ComputedArgbColors;
   openrgbConnected: boolean;
   bridgeStatus: BridgeStatus;
+  updateStatus?: UpdateStatusPayload | null;
   onNotify: (msg: string) => void;
   onSelectAvatarPack: (packId: AvatarPackId) => void;
   onUpdateCustomMascot: (mood: MascotMood, dataUrl?: string) => void;
@@ -81,6 +83,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   sampleArgb,
   openrgbConnected,
   bridgeStatus,
+  updateStatus,
   onNotify,
   onSelectAvatarPack,
   onUpdateCustomMascot,
@@ -162,6 +165,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setUpdateMsg(null);
     setLatestUrl(null);
     try {
+      if (window.kirafan?.checkForUpdates) {
+        const st = await window.kirafan.checkForUpdates();
+        if (st.state === 'available' && st.latestVersion) {
+          setUpdateMsg(`Nova versão disponível: v${st.latestVersion}! (Você está na v${APP_VERSION})`);
+          setLatestUrl(st.releaseUrl || GITHUB_RELEASES_URL);
+        } else if (st.state === 'up-to-date') {
+          setUpdateMsg(`Você já está na versão mais recente (v${APP_VERSION})! ✨`);
+        } else if (st.error) {
+          setUpdateMsg(st.error);
+        } else {
+          setUpdateMsg(`Você já está na versão mais recente (v${APP_VERSION})! ✨`);
+        }
+        return;
+      }
+
       const res = await fetch(GITHUB_LATEST_API_URL, {
         headers: { Accept: 'application/vnd.github+json' },
       });
@@ -612,23 +630,70 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            {/* Right: Live Update Checker Card */}
+            {/* Right: Automatic Live Update Checker & 1-Click Installer Card */}
             <div className="kawaii-card flex flex-col justify-between rounded-3xl p-6 lg:col-span-5">
               <div>
                 <h4 className="font-display mb-2 flex items-center gap-2 text-base font-bold text-[var(--text-primary)]">
                   <RefreshCw className="h-4 w-4 text-[var(--accent-cyan)]" />
-                  Atualizações via GitHub
+                  Atualizações Automáticas (GitHub)
                 </h4>
                 <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                  Verifique diretamente no repositório oficial do GitHub se há uma nova versão do{' '}
-                  <strong>KiraFan</strong> disponível para download (novos modelos de fans, novos avatares e melhorias de hardware).
+                  O KiraFan verifica novas versões automaticamente ao abrir o app. Quando houver uma nova release, você atualiza em{' '}
+                  <strong>1 clique</strong> sem precisar abrir o navegador nem perder suas curvas e configurações!
                 </p>
 
                 <div className="mt-3 rounded-2xl bg-[var(--bg-elevated)] px-3 py-2 text-[11px] font-mono-num text-[var(--text-muted)] truncate">
                   {GITHUB_REPO_URL}
                 </div>
 
-                {updateMsg && (
+                {updateStatus && updateStatus.state === 'downloading' && (
+                  <div className="mt-3 rounded-2xl bg-[var(--accent-cyan)]/15 px-3.5 py-2.5 text-xs font-bold text-[var(--accent-cyan)] border border-[var(--accent-cyan)]/35">
+                    <div className="mb-1.5 flex justify-between">
+                      <span>Baixando v{updateStatus.latestVersion}...</span>
+                      <span className="font-mono-num">{updateStatus.progress}%</span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-white/15">
+                      <div
+                        className="h-full rounded-full transition-all duration-200"
+                        style={{
+                          width: `${updateStatus.progress}%`,
+                          background: 'linear-gradient(90deg, #ff8cc6, #8ce8ff)',
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {updateStatus && updateStatus.state === 'installing' && (
+                  <div className="mt-3 rounded-2xl bg-[var(--accent-mint)]/15 px-3.5 py-2.5 text-xs font-bold text-[var(--accent-mint)] border border-[var(--accent-mint)]/35">
+                    Instalando v{updateStatus.latestVersion} e reiniciando automaticamente... ✨
+                  </div>
+                )}
+
+                {updateStatus && updateStatus.state === 'available' && (
+                  <div className="mt-3 rounded-2xl bg-[var(--accent-pink)]/15 px-3.5 py-2.5 text-xs font-bold text-[var(--accent-pink)] border border-[var(--accent-pink)]/35">
+                    <div>
+                      Nova versão disponível: <strong>v{updateStatus.latestVersion}</strong>! (Atual: v{APP_VERSION})
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button
+                        onClick={() => window.kirafan?.downloadAndInstallUpdate()}
+                        className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-extrabold text-[#161322]"
+                        style={{ background: 'linear-gradient(135deg, #ff8cc6, #8ce8ff)' }}
+                      >
+                        <Download className="h-3 w-3" /> Baixar e Instalar Agora
+                      </button>
+                      <button
+                        onClick={() => openUrl(updateStatus.releaseUrl || GITHUB_RELEASES_URL)}
+                        className="inline-flex items-center gap-1 rounded-xl bg-[var(--bg-elevated)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--text-secondary)]"
+                      >
+                        Ver no GitHub <ExternalLink className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {updateMsg && updateStatus?.state !== 'available' && updateStatus?.state !== 'downloading' && (
                   <div className="mt-3 rounded-2xl bg-[var(--accent-cyan)]/15 px-3.5 py-2.5 text-xs font-bold text-[var(--accent-cyan)] border border-[var(--accent-cyan)]/35">
                     <div>{updateMsg}</div>
                     {latestUrl && (
@@ -645,8 +710,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <button
                 onClick={handleCheckUpdates}
-                disabled={checkingUpdate}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl py-2.5 text-xs font-extrabold text-[#161322] transition hover:opacity-90"
+                disabled={checkingUpdate || updateStatus?.state === 'downloading' || updateStatus?.state === 'installing'}
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl py-2.5 text-xs font-extrabold text-[#161322] transition hover:opacity-90 disabled:opacity-60"
                 style={{ background: 'linear-gradient(135deg, var(--accent-cyan), var(--accent-mint))' }}
               >
                 <RefreshCw className={`h-4 w-4 ${checkingUpdate ? 'animate-spin' : ''}`} />

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  Download,
   Eye,
   EyeOff,
   Fan,
@@ -54,7 +55,7 @@ import { ArgbStudio } from './components/ArgbStudio';
 import { HologramDashboard } from './components/HologramDashboard';
 import { SceneHeroDashboard } from './components/SceneHeroDashboard';
 import { SettingsSubTab, SettingsView } from './components/SettingsView';
-import { BridgeAckPayload, HardwareControlInfo, TelemetryPayload } from './window';
+import { BridgeAckPayload, HardwareControlInfo, TelemetryPayload, UpdateStatusPayload } from './window';
 
 type TabId = 'dashboard' | 'curves' | 'argb' | 'settings';
 
@@ -127,6 +128,8 @@ export default function App() {
   const [gameOverrideHex, setGameOverrideHex] = useState<string | null>(null);
 
   const [toast, setToast] = useState<string | null>(null);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatusPayload | null>(null);
+  const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
   const configLoadedRef = useRef<boolean>(false);
   const hysteresisMemRef = useRef<Record<string, number>>({});
   const lastSentPwmRef = useRef<Record<string, number>>({});
@@ -225,12 +228,21 @@ export default function App() {
         configLoadedRef.current = true;
       });
     window.kirafan.getBridgeStatus().then((st) => setBridgeStatus(st));
+    window.kirafan.getUpdateState?.().then((st) => {
+      if (st) setUpdateStatus(st);
+    });
     window.kirafan.openrgbStatus().then((st) => {
       setOpenrgbConnected(st.connected);
       setOpenrgbDevices(st.devices || []);
     });
 
     const unsubStatus = window.kirafan.onBridgeStatus((st) => setBridgeStatus(st));
+    const unsubUpdate = window.kirafan.onUpdateStatus?.((st) => {
+      setUpdateStatus(st);
+      if (st.state === 'available') {
+        setUpdateBannerDismissed(false);
+      }
+    });
     const unsubAck = window.kirafan.onBridgeAck((ack: BridgeAckPayload) => {
       if (!ack.ok && ack.error) {
         showToast(`⚠️ Erro PWM: ${ack.error}`);
@@ -309,6 +321,7 @@ export default function App() {
 
     return () => {
       unsubStatus();
+      unsubUpdate?.();
       unsubAck();
       unsubOpenRgb();
       unsubTray();
@@ -1036,6 +1049,74 @@ export default function App() {
         </div>
       </header>
 
+      {/* ============ AUTOMATIC GITHUB UPDATE BANNER (1-CLICK DOWNLOAD & INSTALL) ============ */}
+      {isElectron &&
+        updateStatus &&
+        !updateBannerDismissed &&
+        (updateStatus.state === 'available' ||
+          updateStatus.state === 'downloading' ||
+          updateStatus.state === 'installing') && (
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-[#ff8cc6]/20 via-[#c79eff]/20 to-[#8ce8ff]/20 px-5 py-2 text-xs border-b border-[#ff8cc6]/35">
+            <div className="flex items-center gap-2.5 font-bold text-[#fdf6ff]">
+              <Sparkles className="h-4 w-4 shrink-0 text-[#ff8cc6]" />
+              {updateStatus.state === 'available' && (
+                <span>
+                  Nova atualização do KiraFan disponível:{' '}
+                  <strong className="text-[#8ce8ff]">v{updateStatus.latestVersion}</strong>! Atualize em 1 clique mantendo todas as suas configurações.
+                </span>
+              )}
+              {updateStatus.state === 'downloading' && (
+                <div className="flex items-center gap-3">
+                  <span>
+                    Baixando <strong>KiraFan v{updateStatus.latestVersion}</strong>...{' '}
+                    <span className="font-mono-num text-[#8ce8ff]">{updateStatus.progress}%</span>
+                  </span>
+                  <div className="h-2 w-36 overflow-hidden rounded-full bg-white/15">
+                    <div
+                      className="h-full rounded-full transition-all duration-200"
+                      style={{
+                        width: `${updateStatus.progress}%`,
+                        background: 'linear-gradient(90deg, #ff8cc6, #8ce8ff)',
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+              {updateStatus.state === 'installing' && (
+                <span className="text-[#8ef5cb]">
+                  Download concluído! Instalando <strong>v{updateStatus.latestVersion}</strong> e reiniciando o KiraFan automaticamente... ✨
+                </span>
+              )}
+            </div>
+
+            {updateStatus.state === 'available' && (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => window.kirafan?.downloadAndInstallUpdate()}
+                  className="flex items-center gap-1.5 rounded-xl px-3.5 py-1 text-xs font-extrabold text-[#161322] shadow-md transition hover:opacity-90"
+                  style={{ background: 'linear-gradient(135deg, #ff8cc6, #8ce8ff)' }}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Atualizar Agora (1 Clique)
+                </button>
+                <button
+                  onClick={() => window.kirafan?.openExternalUrl(updateStatus.releaseUrl)}
+                  className="rounded-xl bg-white/[0.08] px-2.5 py-1 text-[11px] font-bold text-[#cbd5e1] hover:bg-white/[0.14]"
+                >
+                  Ver Novidades
+                </button>
+                <button
+                  onClick={() => setUpdateBannerDismissed(true)}
+                  title="Lembrar depois"
+                  className="flex h-6 w-6 items-center justify-center rounded-lg text-[#94a3b8] hover:bg-white/10 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
       {/* ============ ADMIN ELEVATION NOTICE ============ */}
       {isElectron && bridgeStatus.running && !bridgeStatus.isAdmin && !useSimulation && (
         <div className="flex items-center justify-between gap-3 bg-[var(--accent-peach)]/15 px-5 py-1.5 text-xs border-b border-[var(--accent-peach)]/30">
@@ -1312,6 +1393,7 @@ export default function App() {
             sampleArgb={sampleArgb}
             openrgbConnected={openrgbConnected}
             bridgeStatus={bridgeStatus}
+            updateStatus={updateStatus}
             onNotify={showToast}
             onSelectAvatarPack={(packId) => {
               setConfig((prev) => ({ ...prev, avatarPackId: packId }));

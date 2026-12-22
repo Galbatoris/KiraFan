@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, dialog, shell, des
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const https = require('https');
 const { spawn, execFile } = require('child_process');
 const readline = require('readline');
 const { OpenRGBClient } = require('./openrgb.cjs');
@@ -10,6 +11,20 @@ const { LoLLiveWatcher } = require('./gamesync.cjs');
 const AUTOSTART_TASK_NAME = 'KiraFanAutoStart';
 const PAWNIO_DOWNLOAD_URL = 'https://github.com/namazso/PawnIO.Setup/releases/latest/download/PawnIO_setup.exe';
 const PAWNIO_SITE_URL = 'https://pawnio.eu/';
+const GITHUB_LATEST_RELEASE_API = 'https://api.github.com/repos/Galbatoris/KiraFan/releases/latest';
+const GITHUB_RELEASES_PAGE = 'https://github.com/Galbatoris/KiraFan/releases';
+
+let updateState = {
+  state: 'idle', // idle | checking | available | up-to-date | downloading | installing | error
+  currentVersion: app.getVersion(),
+  latestVersion: null,
+  releaseUrl: GITHUB_RELEASES_PAGE,
+  downloadUrl: null,
+  fileName: null,
+  progress: 0,
+  error: null,
+};
+let updateCheckTimer = null;
 
 let mainWindow = null;
 let tray = null;
@@ -257,6 +272,225 @@ async function setAutoStart(enabled, startMinimized = true) {
 function sendToRenderer(channel, data) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send(channel, data);
+  }
+}
+
+function isVersionNewer(remote, current) {
+  const a = String(remote || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const b = String(current || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i++) {
+    const va = a[i] || 0;
+    const vb = b[i] || 0;
+    if (va > vb) return true;
+    if (va < vb) return false;
+  }
+  return false;
+}
+
+function broadcastUpdateState(patch) {
+  updateState = { ...updateState, ...patch };
+  sendToRenderer('update:status', updateState);
+  return updateState;
+}
+
+function fetchJsonHttps(urlStr) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(
+      urlStr,
+      {
+        headers: {
+          'User-Agent': `KiraFan/${app.getVersion()}`,
+          Accept: 'application/vnd.github+json',
+        },
+        timeout: 10000,
+      },
+      (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          res.resume();
+          return fetchJsonHttps(res.headers.location).then(resolve, reject);
+        }
+        let body = '';
+        res.on('data', (c) => (body += c));
+        res.on('end', () => {
+          if (res.statusCode !== 200) {
+            return reject(new Error(`HTTP ${res.statusCode}`));
+          }
+          try {
+            resolve(JSON.parse(body));
+          } catch (e) {
+            reject(e);
+          }
+        });
+      }
+    );
+    req.on('timeout', () => {
+      req.destroy();
+      reject(new Error('Timeout'));
+    });
+    req.on('error', reject);
+  });
+}
+
+function downloadFileWithProgress(urlStr, destPath, onProgress, redirects = 0) {
+  return new Promise((resolve, reject) => {
+    if (redirects > 6) return reject(new Error('Muitos redirecionamentos no download.'));
+    const req = https.get(
+      urlStr,
+      {
+        headers: { 'User-Agent': `KiraFan/${app.getVersion()}` },
+        timeout: 30000,
+      },
+      (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          res.resume();
+          return downloadFileWithProgress(res.headers.location, destPath, onProgress, redirects + 1).then(
+            resolve,
+            reject
+          );
+        }
+        if (res.statusCode !== 200) {
+          res.resume();
+          return reject(new Error(`Falha no download (HTTP ${res.statusCode})`));
+        }
+
+        const total = parseInt(res.headers['content-length'] || '0', 10);
+        let received = 0;
+        let lastPct = -1;
+        const out = fs.createWriteStream(destPath);
+
+        res.on('data', (chunk) => {
+          received += chunk.length;
+          if (total > 0) {
+            const pct = Math.min(99, Math.round((received / total) * 100));
+            if (pct !== lastPct) {
+              lastPct = pct;
+              onProgress(pct);
+            }
+          }
+        });
+
+        res.pipe(out);
+        out.on('finish', () => {
+          out.close(() => {
+            onProgress(100);
+            resolve(destPath);
+          });
+        });
+        out.on('error', (err) => {
+          try { fs.unlinkSync(destPath); } catch {}
+          reject(err);
+        });
+      }
+    );
+    req.on('timeout', () => {
+      req.destroy();
+      reject(new Error('Tempo limite excedido ao baixar atualização.'));
+    });
+    req.on('error', reject);
+  });
+}
+
+async function checkForGitHubUpdate(silent = false) {
+  if (updateState.state === 'downloading' || updateState.state === 'installing') {
+    return updateState;
+  }
+  if (!silent) {
+    broadcastUpdateState({ state: 'checking', error: null });
+  }
+  try {
+    const data = await fetchJsonHttps(GITHUB_LATEST_RELEASE_API);
+    const latestVer = String(data.tag_name || '').replace(/^v/i, '');
+    const currentVer = app.getVersion();
+    const assets = Array.isArray(data.assets) ? data.assets : [];
+    const exeAsset =
+      assets.find((a) => /setup.*\.exe$/i.test(a.name || '')) ||
+      assets.find((a) => /\.exe$/i.test(a.name || ''));
+
+    if (latestVer && isVersionNewer(latestVer, currentVer)) {
+      return broadcastUpdateState({
+        state: 'available',
+        currentVersion: currentVer,
+        latestVersion: latestVer,
+        releaseUrl: data.html_url || GITHUB_RELEASES_PAGE,
+        downloadUrl: exeAsset?.browser_download_url || null,
+        fileName: exeAsset?.name || `KiraFan-Setup-${latestVer}.exe`,
+        progress: 0,
+        error: null,
+      });
+    }
+    return broadcastUpdateState({
+      state: silent ? 'idle' : 'up-to-date',
+      currentVersion: currentVer,
+      latestVersion: latestVer || currentVer,
+      releaseUrl: data.html_url || GITHUB_RELEASES_PAGE,
+      downloadUrl: null,
+      progress: 0,
+      error: null,
+    });
+  } catch (err) {
+    return broadcastUpdateState({
+      state: silent ? 'idle' : 'error',
+      error: silent ? null : 'Não foi possível verificar atualizações no GitHub agora.',
+    });
+  }
+}
+
+async function downloadAndInstallUpdate() {
+  if (updateState.state === 'downloading' || updateState.state === 'installing') {
+    return updateState;
+  }
+  if (!updateState.downloadUrl) {
+    shell.openExternal(updateState.releaseUrl || GITHUB_RELEASES_PAGE);
+    return updateState;
+  }
+
+  const safeName = (updateState.fileName || `KiraFan_Setup_${updateState.latestVersion}.exe`).replace(
+    /[^a-zA-Z0-9._ -]/g,
+    '_'
+  );
+  const destPath = path.join(os.tmpdir(), safeName);
+
+  broadcastUpdateState({ state: 'downloading', progress: 0, error: null });
+
+  try {
+    await downloadFileWithProgress(updateState.downloadUrl, destPath, (pct) => {
+      broadcastUpdateState({ state: 'downloading', progress: pct });
+    });
+
+    broadcastUpdateState({ state: 'installing', progress: 100 });
+
+    // Cleanly restore BIOS control & release single-instance lock before running installer
+    isQuitting = true;
+    lolWatcher.stop();
+    openrgb.disconnect();
+    await stopHardwareBridgeAsync();
+    bridgeShutdownDone = true;
+    app.releaseSingleInstanceLock();
+
+    const escapedSetup = destPath.replace(/'/g, "''");
+    if (app.isPackaged) {
+      // Silent NSIS update into existing install folder, then auto-relaunch updated KiraFan!
+      const escapedApp = process.execPath.replace(/'/g, "''");
+      const psCmd = `Start-Sleep -Milliseconds 600; Start-Process -FilePath '${escapedSetup}' -ArgumentList '/S' -Wait; Start-Sleep -Milliseconds 600; if (Test-Path '${escapedApp}') { Start-Process -FilePath '${escapedApp}' }`;
+      spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', psCmd], {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true,
+      }).unref();
+    } else {
+      // In local dev mode, launch the downloaded installer normally
+      spawn(destPath, [], { detached: true, stdio: 'ignore' }).unref();
+    }
+
+    app.exit(0);
+    return updateState;
+  } catch (err) {
+    return broadcastUpdateState({
+      state: 'error',
+      progress: 0,
+      error: `Erro ao baixar atualização: ${err.message}`,
+    });
   }
 }
 
@@ -519,6 +753,11 @@ ipcMain.handle('app:pawnio-download', () => {
   return { ok: true, url: PAWNIO_DOWNLOAD_URL, site: PAWNIO_SITE_URL };
 });
 
+// Automatic GitHub Release Updater IPC
+ipcMain.handle('update:get-state', () => updateState);
+ipcMain.handle('update:check', () => checkForGitHubUpdate(false));
+ipcMain.handle('update:install', () => downloadAndInstallUpdate());
+
 ipcMain.handle('hw:status', () => bridgeState);
 ipcMain.handle('hw:set-pwm', (_e, { id, value }) => sendBridgeCmd({ cmd: 'set_pwm', id, value }));
 ipcMain.handle('hw:reset-pwm', (_e, { id }) => sendBridgeCmd({ cmd: 'reset_pwm', id }));
@@ -695,11 +934,16 @@ if (!gotSingleInstanceLock) {
     createTrayIcon();
     createWindow();
     startHardwareBridge();
+
+    // Silent background update check 7s after startup + every 6 hours
+    setTimeout(() => checkForGitHubUpdate(true), 7000);
+    updateCheckTimer = setInterval(() => checkForGitHubUpdate(true), 6 * 60 * 60 * 1000);
   });
 }
 
 app.on('before-quit', (e) => {
   isQuitting = true;
+  if (updateCheckTimer) clearInterval(updateCheckTimer);
   lolWatcher.stop();
   openrgb.disconnect();
   if (!bridgeShutdownDone && bridgeProc && !bridgeProc.killed) {

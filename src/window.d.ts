@@ -69,6 +69,17 @@ export interface LoLLiveState {
   celebration?: string | null;
 }
 
+export interface UpdateStatusPayload {
+  state: 'idle' | 'checking' | 'available' | 'up-to-date' | 'downloading' | 'installing' | 'error';
+  currentVersion: string;
+  latestVersion: string | null;
+  releaseUrl: string;
+  downloadUrl: string | null;
+  fileName: string | null;
+  progress: number;
+  error: string | null;
+}
+
 export interface KiraFanAPI {
   minimize: () => Promise<void>;
   maximize: () => Promise<void>;
@@ -89,6 +100,10 @@ export interface KiraFanAPI {
     error?: string;
   }>;
   openPawnIoDownload: () => Promise<{ ok: boolean; url: string; site: string }>;
+  getUpdateState: () => Promise<UpdateStatusPayload>;
+  checkForUpdates: () => Promise<UpdateStatusPayload>;
+  downloadAndInstallUpdate: () => Promise<UpdateStatusPayload>;
+  onUpdateStatus: (cb: (status: UpdateStatusPayload) => void) => () => void;
   openExternalUrl: (url: string) => Promise<boolean>;
   getBridgeStatus: () => Promise<BridgeStatus>;
   setFanPwm: (id: string, value: number) => Promise<boolean>;
