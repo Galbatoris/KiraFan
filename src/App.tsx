@@ -1068,10 +1068,20 @@ export default function App() {
               </span>
             </div>
             <button
-              onClick={() => window.kirafan?.openPawnIoDownload()}
+              onClick={async () => {
+                showToast('🛡️ Instalando driver PawnIO integrado...');
+                const res = await window.kirafan?.installPawnIo();
+                if (res?.ok) {
+                  showToast(`✅ PawnIO ${res.version ? `v${res.version} ` : ''}instalado! Sensores da placa-mãe recarregados!`);
+                } else if (res?.openedBrowser) {
+                  showToast('Abrindo download oficial do PawnIO no navegador...');
+                } else {
+                  showToast(`⚠️ Não foi possível instalar o PawnIO: ${res?.error || 'tente novamente'}`);
+                }
+              }}
               className="shrink-0 rounded-xl bg-[var(--accent-cyan)] px-3 py-1 text-xs font-extrabold text-[#161322] hover:opacity-90"
             >
-              Baixar PawnIO Oficial 🛡️
+              Instalar PawnIO Integrado 🛡️
             </button>
           </div>
         )}

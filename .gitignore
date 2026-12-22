@@ -2,6 +2,7 @@ node_modules/
 dist/
 release/
 bundled-openrgb/
+bundled-pawnio/
 assets-local/
 native-bridge/tmp/
 native-bridge/bin/*.sys

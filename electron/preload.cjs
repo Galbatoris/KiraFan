@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('kirafan', {
   setAutoStart: (enabled, startMinimized = true) =>
     ipcRenderer.invoke('app:autostart-set', { enabled, startMinimized }),
   getPawnIoStatus: () => ipcRenderer.invoke('app:pawnio-status'),
+  installPawnIo: () => ipcRenderer.invoke('app:pawnio-install'),
   openPawnIoDownload: () => ipcRenderer.invoke('app:pawnio-download'),
   openExternalUrl: (url) => ipcRenderer.invoke('app:open-external', url),
 

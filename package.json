@@ -69,6 +69,13 @@
         ]
       },
       {
+        "from": "bundled-pawnio",
+        "to": "pawnio",
+        "filter": [
+          "PawnIO_setup.exe"
+        ]
+      },
+      {
         "from": "build/icon.ico",
         "to": "icon.ico"
       }
@@ -89,7 +96,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "KiraFan"
+      "shortcutName": "KiraFan",
+      "include": "build/installer.nsh"
     }
   }
 }

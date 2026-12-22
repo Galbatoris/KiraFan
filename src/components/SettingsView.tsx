@@ -97,6 +97,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [autoStartEnabled, setAutoStartEnabled] = useState(false);
   const [autoStartMinimized, setAutoStartMinimized] = useState(true);
   const [autoStartBusy, setAutoStartBusy] = useState(false);
+  const [pawnIoBusy, setPawnIoBusy] = useState(false);
   const [pawnIoStatus, setPawnIoStatus] = useState<{ installed: boolean; version: string | null }>({
     installed: bridgeStatus.pawnIoInstalled ?? true,
     version: bridgeStatus.pawnIoVersion ?? null,
@@ -497,30 +498,45 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <button
-                  onClick={() => window.kirafan?.openPawnIoDownload() || openUrl('https://pawnio.eu/')}
-                  className="flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-extrabold text-[#161322] transition hover:opacity-90"
+                  disabled={pawnIoBusy}
+                  onClick={async () => {
+                    if (!window.kirafan) {
+                      openUrl('https://pawnio.eu/');
+                      return;
+                    }
+                    setPawnIoBusy(true);
+                    try {
+                      onNotify('🛡️ Instalando/atualizando driver PawnIO integrado...');
+                      const res = await window.kirafan.installPawnIo();
+                      if (res.ok) {
+                        setPawnIoStatus({ installed: true, version: res.version });
+                        onNotify(`✅ PawnIO ${res.version ? `v${res.version} ` : ''}instalado e sensores recarregados!`);
+                      } else if (res.openedBrowser) {
+                        onNotify('Abrindo site oficial do PawnIO...');
+                      } else {
+                        onNotify(`⚠️ Falha ao instalar PawnIO: ${res.error || 'verifique permissões'}`);
+                      }
+                    } finally {
+                      setPawnIoBusy(false);
+                    }
+                  }}
+                  className="flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-extrabold text-[#161322] transition hover:opacity-90 disabled:opacity-60"
                   style={{
                     background: 'linear-gradient(135deg, var(--accent-cyan), var(--accent-mint))',
                   }}
                 >
                   <Download className="h-3.5 w-3.5" />
-                  {pawnIoStatus.installed ? 'Atualizar PawnIO' : 'Baixar Instalador Oficial PawnIO'}
+                  {pawnIoBusy
+                    ? 'Instalando PawnIO...'
+                    : pawnIoStatus.installed
+                      ? 'Reinstalar / Reparar PawnIO Integrado'
+                      : 'Instalar PawnIO Integrado'}
                 </button>
                 <button
-                  onClick={async () => {
-                    const st = await window.kirafan?.getPawnIoStatus();
-                    if (st) {
-                      setPawnIoStatus(st);
-                      onNotify(
-                        st.installed
-                          ? `✅ PawnIO detectado (${st.version || 'ativo'})!`
-                          : '⚠️ PawnIO ainda não detectado. Instale e reinicie o KiraFan.'
-                      );
-                    }
-                  }}
+                  onClick={() => openUrl('https://pawnio.eu/')}
                   className="flex items-center gap-1 rounded-2xl bg-[var(--bg-elevated)] px-3 py-2 text-xs font-bold text-[var(--text-secondary)] border border-[var(--border-soft)] hover:text-[var(--text-primary)]"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" /> Verificar novamente
+                  Site Oficial (pawnio.eu) <ExternalLink className="h-3 w-3" />
                 </button>
               </div>
             </div>
@@ -555,10 +571,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     Motor de Hardware &amp; Sensores
                   </div>
                   <div className="mt-1 text-xs font-extrabold text-[var(--text-primary)]">
-                    LibreHardwareMonitor 0.9.6 + PawnIO
+                    LibreHardwareMonitor 0.9.6 + PawnIO (GPLv2)
                   </div>
                   <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                    Leitura real de CPU, GPU, Placa-Mãe e controle PWM com restauração automática para BIOS ao sair.
+                    Driver assinado WHQL (namazso/PawnIO) já embutido no instalador — leitura de CPU, GPU, Placa-Mãe e PWM sem conflito com Defender ou Vanguard.
                   </div>
                 </div>
 

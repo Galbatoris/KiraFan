@@ -77,9 +77,8 @@ Cada avatar muda de expressão, pose, falas e cenário conforme a temperatura do
 ## 📥 Como Instalar (Windows 10 / 11 x64)
 
 1. Acesse **[Releases](https://github.com/Galbatoris/KiraFan/releases/latest)** e baixe **`KiraFan Setup 0.0.3.exe`**.
-2. Instale também o driver assinado **[PawnIO](https://pawnio.eu/)** *(usado pelo FanControl e LibreHardwareMonitor 0.9.6 para ler CPU e placa-mãe sem ser bloqueado pelo Windows Defender ou Riot Vanguard — o próprio KiraFan te avisa com 1 clique se ele não estiver instalado)*.
-3. Execute o instalador do KiraFan — ele já vem com o **motor de sensores/PWM** e o **motor ARGB (OpenRGB)** integrados!
-4. Na primeira abertura, o KiraFan lê **automaticamente as peças e fans do seu PC**.
+2. Execute o instalador — ele já vem **tudo em um**: **motor de sensores/PWM (`LibreHardwareMonitor 0.9.6`)**, **driver assinado [`PawnIO`](https://pawnio.eu/)** *(instalado automaticamente se o PC ainda não tiver, aceito pelo Windows Defender e Riot Vanguard)* e **motor ARGB (`OpenRGB`)** integrados!
+3. Na primeira abertura, o KiraFan lê **automaticamente as peças e fans reais do seu PC**.
 
 > **💡 Dica importante sobre ARGB:** antes de conectar na aba **ARGB**, feche softwares concorrentes de iluminação da placa-mãe (ASRock Polychrome Sync, ASUS Armoury Crate, MSI Mystic Light, Gigabyte GCC) para evitar conflito no barramento SMBus da memória RAM.
 
@@ -141,5 +140,6 @@ npx electron-builder --win nsis
 ## 📄 Créditos & Licenças
 - **KiraFan** — licença [MIT](LICENSE)
 - Telemetria e controle PWM: [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (MPL-2.0)
+- Driver de hardware assinado integrado: [PawnIO](https://pawnio.eu/) por [namazso](https://github.com/namazso/PawnIO) (GPL-2.0)
 - Motor ARGB integrado: [OpenRGB](https://openrgb.org/) (GPL-2.0)
 - Inspirado no incrível [FanControl](https://github.com/Rem0o/FanControl.Releases) de Rem0o.

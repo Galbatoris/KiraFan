@@ -77,6 +77,66 @@ function checkPawnIoInstalled() {
   });
 }
 
+function getBundledPawnIoPath() {
+  const candidates = [
+    path.join(process.resourcesPath || '', 'pawnio', 'PawnIO_setup.exe'),
+    path.join(__dirname, '..', 'bundled-pawnio', 'PawnIO_setup.exe'),
+  ];
+  for (const p of candidates) {
+    if (p && fs.existsSync(p)) return p;
+  }
+  return null;
+}
+
+async function installBundledPawnIo() {
+  const setupExe = getBundledPawnIoPath();
+  if (!setupExe) {
+    shell.openExternal(PAWNIO_DOWNLOAD_URL);
+    return { ok: false, installed: false, openedBrowser: true, version: null };
+  }
+
+  try {
+    await new Promise((resolve, reject) => {
+      if (bridgeState.isAdmin) {
+        execFile(setupExe, ['-install', '-silent'], { windowsHide: true, timeout: 60000 }, (err) => {
+          if (err) reject(err);
+          else resolve();
+        });
+      } else {
+        const escaped = setupExe.replace(/'/g, "''");
+        execFile(
+          'powershell.exe',
+          [
+            '-NoProfile',
+            '-Command',
+            `Start-Process -FilePath '${escaped}' -ArgumentList '-install','-silent' -Verb RunAs -Wait`,
+          ],
+          { windowsHide: true, timeout: 60000 },
+          (err) => {
+            if (err) reject(err);
+            else resolve();
+          }
+        );
+      }
+    });
+
+    const st = await checkPawnIoInstalled();
+    bridgeState.pawnIoInstalled = st.installed;
+    bridgeState.pawnIoVersion = st.version;
+    sendToRenderer('hw:status', bridgeState);
+
+    if (st.installed) {
+      // Restart HardwareBridge cleanly so CPU & motherboard SuperIO sensors load immediately
+      await stopHardwareBridgeAsync();
+      startHardwareBridge();
+    }
+
+    return { ok: st.installed, installed: st.installed, version: st.version };
+  } catch (err) {
+    return { ok: false, installed: false, version: null, error: err.message };
+  }
+}
+
 function getAutoStartTarget(startMinimized) {
   const minFlag = startMinimized ? '--minimized' : '';
   if (app.isPackaged) {
@@ -453,8 +513,9 @@ ipcMain.handle('app:pawnio-status', async () => {
   bridgeState.pawnIoVersion = res.version;
   return res;
 });
+ipcMain.handle('app:pawnio-install', () => installBundledPawnIo());
 ipcMain.handle('app:pawnio-download', () => {
-  shell.openExternal(PAWNIO_DOWNLOAD_URL);
+  shell.openExternal(PAWNIO_SITE_URL);
   return { ok: true, url: PAWNIO_DOWNLOAD_URL, site: PAWNIO_SITE_URL };
 });
 

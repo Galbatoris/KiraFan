@@ -81,6 +81,13 @@ export interface KiraFanAPI {
     startMinimized?: boolean
   ) => Promise<{ ok: boolean; enabled: boolean; startMinimized?: boolean; requiresAdmin?: boolean; error?: string }>;
   getPawnIoStatus: () => Promise<{ installed: boolean; version: string | null }>;
+  installPawnIo: () => Promise<{
+    ok: boolean;
+    installed: boolean;
+    version: string | null;
+    openedBrowser?: boolean;
+    error?: string;
+  }>;
   openPawnIoDownload: () => Promise<{ ok: boolean; url: string; site: string }>;
   openExternalUrl: (url: string) => Promise<boolean>;
   getBridgeStatus: () => Promise<BridgeStatus>;
